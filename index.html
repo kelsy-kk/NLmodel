@@ -1259,6 +1259,7 @@
     .lg-dot.lg-field { background:#60a5fa; }
     .lg-dot.lg-metric { background:#3b82f6; }
     .lg-dot.lg-model { background:#1d4ed8; }
+    .lg-dot.lg-dataset { background:#7c3aed; }
     .glossary-graph-tools { margin-left:auto; display:flex; gap:6px; }
     .glossary-graph-tools button { width:26px; height:26px; border:1px solid #d0d5dd; border-radius:4px; background:#fff; color:#344054; cursor:pointer; font-size:14px; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
     .glossary-graph-tools button:hover { color:#1677d2; border-color:#1677d2; background:#f0f7ff; }
@@ -5160,7 +5161,7 @@
       gap: 16px;
     }
 
-    /* 需求：创建 / 编辑术语左右布局，左右等宽 —— 左列基础信息（单列），右列关联资产 */
+    /* 需求：创建 / 编辑术语左右布局 —— 左列基础信息适当收窄，右列「关联资产 + 值域绑定」放大为主操作区 */
     .term-edit-columns {
       display: flex;
       align-items: flex-start;
@@ -5168,8 +5169,9 @@
     }
 
     .term-edit-col.is-main {
-      flex: 1 1 0;
-      min-width: 0;
+      flex: 0 0 34%;
+      min-width: 300px;
+      max-width: 430px;
     }
 
     .term-edit-col.is-side {
@@ -5198,10 +5200,12 @@
       color: #1f2d3d;
     }
     .term-side-card .term-mount-tab { padding: 6px 10px; }
-    .term-side-card .term-mount-picker-list { min-height: 220px; max-height: 340px; }
+    /* 右列放大为主操作区：候选列表同步加高，减少翻页滚动 */
+    .term-side-card .term-mount-picker-list { min-height: 240px; max-height: 420px; }
 
     @media (max-width: 1180px) {
       .term-edit-columns { flex-direction: column; }
+      .term-edit-col.is-main { flex: 1 1 auto; width: 100%; max-width: none; }
       .term-edit-col.is-side { flex: 1 1 auto; width: 100%; }
     }
 
@@ -5317,8 +5321,8 @@
     }
 
     .term-enh-control .term-vb-row .ssel {
-      flex: 1 1 120px;
-      min-width: 90px;
+      /* 需求：值域绑定三段式挨着排列 —— 字段下拉固定宽度，不再拉伸 */
+      flex: 0 0 180px;
     }
 
     .ssel-input {
@@ -7104,6 +7108,69 @@
       font-size: 13px;
     }
 
+    /* 版本历史表格：列头浅灰、行悬停高亮、旧值灰/新值蓝、时间不换行 */
+    .term-version-wrap {
+      overflow-x: auto;
+    }
+
+    .term-version-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .term-version-table th {
+      padding: 8px 10px;
+      background: #f9fafb;
+      color: #667085;
+      font-weight: 600;
+      font-size: 12px;
+      text-align: left;
+      white-space: nowrap;
+      border-bottom: 1px solid #e4e7ec;
+    }
+
+    .term-version-table td {
+      padding: 9px 10px;
+      color: #344054;
+      vertical-align: top;
+      border-bottom: 1px solid #f2f4f7;
+      word-break: break-all;
+    }
+
+    .term-version-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .term-version-table tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    .term-version-table .ver-no {
+      color: #98a2b3;
+      font-family: Consolas, monospace;
+      white-space: nowrap;
+    }
+
+    .term-version-table .ver-time {
+      color: #475467;
+      white-space: nowrap;
+    }
+
+    .term-version-table .ver-old {
+      color: #98a2b3;
+    }
+
+    .term-version-table .ver-arrow {
+      color: #98a2b3;
+      margin: 0 5px;
+    }
+
+    .term-version-table .ver-new {
+      color: #1570ef;
+      word-break: break-all;
+    }
+
     .metric-term-picker {
       display: flex;
       flex-direction: column;
@@ -8591,6 +8658,8 @@
               <div class="new-menu-wrap">
                 <button class="btn-batch" id="termBatchActionBtn" type="button">批量操作<span class="arrow">⌄</span></button>
                 <div class="new-menu" id="termBatchActionMenu" hidden>
+                  <button class="new-menu-item" type="button" data-batch-action="set-library">批量设置术语库</button>
+                  <button class="new-menu-item" type="button" data-batch-action="set-parent">批量设置上级术语</button>
                   <button class="new-menu-item" type="button" data-batch-action="set-mount">批量设置关联</button>
                   <button class="new-menu-item" type="button" data-batch-action="move-domain">批量移动域</button>
                   <button class="new-menu-item" type="button" data-batch-action="online">批量上下线</button>
@@ -9142,7 +9211,7 @@
           </div>
 
           <div class="term-edit-body">
-            <!-- 需求：创建 / 编辑术语改为左右布局，左列基础信息 + 值域绑定，右列关联资产 -->
+            <!-- 需求：创建 / 编辑术语左右布局，左列基础信息，右列「关联资产 + 值域绑定」同一设置区域（值域绑定依赖关联资产） -->
             <div class="term-edit-columns">
               <div class="term-edit-col is-main">
                 <div class="term-edit-grid">
@@ -9181,12 +9250,12 @@
                 <textarea id="termFormDescription" placeholder="可填写业务规则、统计口径、排除项等；通用知识类术语将据此由 AI 智能解析"></textarea>
               </div>
                 </div>
-                <!-- 值域绑定 / 保存确认条由 term-module 注入（上级术语已移除） -->
+                <!-- 保存确认条由 term-module 注入（值域绑定已移入右列，与关联资产同区域） -->
                 <div id="termFormEnhanceHost"></div>
               </div>
               <aside class="term-edit-col is-side">
-                <!-- 关联资产（5 个类型页签）由 term-module 注入 -->
-                <div class="term-side-card" id="termFormMountHost" aria-label="关联资产"></div>
+                <!-- 关联资产（5 个类型页签）+ 值域绑定（未设置关联资产前锁定）由 term-module 注入 -->
+                <div class="term-side-card" id="termFormMountHost" aria-label="关联资产与值域绑定"></div>
               </aside>
             </div>
           </div>
@@ -10241,6 +10310,34 @@
             确定后立刻启动后台批量关联挂载（执行期间术语库内容不可操作）
           </label>
         </div>
+        <!-- 需求：批量设置术语库 —— 把选中术语放进已有库，或现场新建一个库并把术语放进去 -->
+        <div id="catalogBatchLibraryPanel" hidden>
+          <div class="term-form-field">
+            <label for="catalogBatchLibrarySelect">目标术语库<span class="required">*</span></label>
+            <select id="catalogBatchLibrarySelect"></select>
+            <p class="modal-hint">选中的术语会归入该术语库（术语库按其所属数据域收纳术语）；选择「＋ 新建术语库」可现场创建并把术语放进去。</p>
+          </div>
+          <div id="catalogBatchLibraryNewWrap" hidden>
+            <div class="term-form-field">
+              <label for="catalogBatchLibraryNewName">新术语库名称<span class="required">*</span></label>
+              <input id="catalogBatchLibraryNewName" type="text" placeholder="请输入术语库名称" maxlength="50" />
+            </div>
+            <div class="term-form-field">
+              <label for="catalogBatchLibraryNewDomain">所属数据域<span class="required">*</span></label>
+              <select id="catalogBatchLibraryNewDomain"><option value="">请选择数据域</option></select>
+              <p class="modal-hint">术语库以数据域为收纳口径：同一数据域下已有术语库时，术语会归入那个库。</p>
+            </div>
+          </div>
+          <p class="modal-hint">术语归属到该库后，仍可在术语编辑里把它的数据域改成别的域：术语库负责「归属」，术语的数据域负责「资产匹配范围」，两者互不冲突。</p>
+        </div>
+        <!-- 需求：批量设置上级术语 —— 候选只加载当前术语库的术语，支持输入搜索 -->
+        <div id="catalogBatchParentPanel" hidden>
+          <div class="term-form-field">
+            <label for="catalogBatchParentSelect">上级术语<span class="required">*</span></label>
+            <select id="catalogBatchParentSelect"></select>
+            <p class="modal-hint">只加载当前术语库的术语，支持输入搜索；选择「无（作为根术语）」可把选中的术语提升为根级。</p>
+          </div>
+        </div>
       </div>
       <div class="term-form-foot">
         <button class="modal-btn ghost" id="catalogBatchCancelBtn" type="button">取消</button>
@@ -10248,6 +10345,8 @@
         <button class="modal-btn primary" id="catalogBatchOnlineBtn" type="button" hidden>全部上线</button>
         <button class="modal-btn primary" id="catalogBatchConfirmBtn" type="button">确定</button>
         <button class="modal-btn primary" id="catalogBatchMountConfirmBtn" type="button" hidden>确定</button>
+        <button class="modal-btn primary" id="catalogBatchLibraryConfirmBtn" type="button" hidden>确定</button>
+        <button class="modal-btn primary" id="catalogBatchParentConfirmBtn" type="button" hidden>确定</button>
       </div>
     </div>
   </div>
@@ -10257,7 +10356,7 @@
     <div class="drawer-scroll-host" style="padding:20px 22px;">
       <div class="term-form-field"><label for="glossaryCreateName">名称 <span class="required">*</span></label><input id="glossaryCreateName" type="text" placeholder="请输入术语库名称" maxlength="50" /></div>
       <div class="term-form-field"><label for="glossaryCreateDesc">描述</label><textarea id="glossaryCreateDesc" rows="3" placeholder="简单描述这个术语库的用途和覆盖范围（选填）" maxlength="300"></textarea></div>
-      <div class="term-form-field"><label for="glossaryCreateDomain">所属数据域 <span class="required">*</span></label><select id="glossaryCreateDomain"><option value="">请选择数据域</option></select><p class="modal-hint">该术语库将基于所选数据域进行管理和展示。</p></div>
+      <div class="term-form-field"><label for="glossaryCreateDomain">所属数据域 <span class="required">*</span></label><select id="glossaryCreateDomain"><option value="">请选择数据域</option></select><p class="modal-hint">术语库只是术语的「归属」，与术语自身的数据域互不冲突：修改这里不会影响已收录的术语，新建术语默认继承该数据域但可改成别的域。</p></div>
     </div>
     <div class="term-form-foot"><button class="modal-btn ghost" id="glossaryCreateCancelBtn" type="button">取消</button><button class="modal-btn primary" id="glossaryCreateSaveBtn" type="button">保存</button></div>
   </aside>
@@ -10296,7 +10395,7 @@
   <script src="../shared/semantic-bridge.js?v=2026102301"></script>
   <script src="permission-module.js?v=2026100918"></script>
   <script src="metric-module.js?v=2026102312"></script>
-  <script src="term-module.js?v=2026102801"></script>
+  <script src="term-module.js?v=2026110402"></script>
   <script src="lineage-module.js?v=2026102312"></script>
   <script>
     const embedMode = new URLSearchParams(window.location.search).get("embed");
@@ -10347,15 +10446,27 @@
     const createG = ({ name, description, domain }) => { const it = { id: `glossary-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name, description: description || "", domain, creator: "系统管理员", createdAt: glossaryNowStamp() }; glossaries.unshift(it); persist(); return it; };
     const deleteG = (id) => { glossaries = glossaries.filter((g) => g.id !== id); persist(); if (currentGlossaryId === id) { currentGlossaryId = glossaries[0]?.id || ORPHAN_GLOSSARY_ID; persistCur(); } };
     const updateG = (id, patch) => { const i = glossaries.findIndex((g) => g.id === id); if (i < 0) return null; glossaries[i] = { ...glossaries[i], ...patch }; persist(); return glossaries[i]; };
-    /* 未归属术语：术语的数据域没有任何现存术语库承接（删库导致，或术语域不在已有库中） */
+    /* ===== 需求：术语库 / 术语图谱与列表、徽章必须同一套口径 =====
+       术语数据统一从 BizTermUI（mount 实例，含归属回填后的内存数据）读取，
+       直读 TermModule（localStorage 原文）做兜底 —— 两条来源一旦分裂，
+       就会出现「列表 67 条、图谱 0 条」的两张皮。 */
+    const readAllTerms = () => window.BizTermUI?.readTerms?.() || window.TermModule?.readTerms?.() || [];
+    const glossaryIdOfTerm = (t) => String(t?.glossaryId || "").trim();
+    function termsOfGlossary(gId) {
+      const target = String(gId || "").trim();
+      const libIds = new Set(glossaries.map((g) => String(g.id)));
+      if (target === ORPHAN_GLOSSARY_ID) {
+        return readAllTerms().filter((t) => {
+          const gid = glossaryIdOfTerm(t);
+          return !gid || !libIds.has(gid);
+        });
+      }
+      if (!target) return readAllTerms().slice();
+      return readAllTerms().filter((t) => glossaryIdOfTerm(t) === target);
+    }
+    /* 需求：未归属术语 = 没有术语库归属，或归属的术语库已被删除（与数据域无关） */
     function orphanTerms() {
-      const libDomains = new Set(glossaries.map((g) => g.domain).filter(Boolean));
-      const all = window.BizTermUI?.readTerms?.() || window.TermModule?.readTerms?.() || [];
-      return all.filter((t) => {
-        const ds = termDomainValues(t);
-        if (!ds.length) return false;
-        return !ds.some((d) => libDomains.has(d));
-      });
+      return termsOfGlossary(ORPHAN_GLOSSARY_ID);
     }
     function orphanDomainList() {
       return [...new Set(orphanTerms().flatMap((t) => termDomainValues(t)))];
@@ -10364,8 +10475,7 @@
       if (id === ORPHAN_GLOSSARY_ID) return orphanTerms().length;
       const g = getG(id);
       if (!g) return 0;
-      const ts = window.BizTermUI?.readTerms?.() || window.TermModule?.readTerms?.() || [];
-      return ts.filter((t) => { const ds = t.domains || (t.domain || "").split(/[、,，]/).map((d)=>d.trim()).filter(Boolean); return ds.includes(g.domain); }).length;
+      return termsOfGlossary(g.id).length;
     };
     /* 术语库目录：支持多选模式（勾选框 + 底部操作条），多选态与选中态独立 */
     let glossaryMultiMode = false;
@@ -10440,7 +10550,7 @@
 
     function glossaryTerms(glossary) {
       const all = window.BizTermUI?.readTerms?.() || window.TermModule?.readTerms?.() || [];
-      return all.filter((t) => termDomainValues(t).includes(glossary.domain));
+      return all.filter((t) => String(t.glossaryId || "").trim() === glossary.id);
     }
 
     /* 整库删除的影响：库内术语（含已上线）、挂载资产、被引用的指标 / 字段 */
@@ -10531,6 +10641,8 @@
       const names = ids.map((id) => getG(id)?.name).filter(Boolean);
       const impact = buildGlossaryDeleteImpact(ids);
       ids.forEach((id) => deleteG(id));
+      /* 需求：删库只解除术语的库归属，术语本身保留并进入「未归属术语」 */
+      window.BizTermUI?.detachGlossary?.(ids);
       closeGlossaryDeleteModal();
       setGlossaryMultiMode(false);
       renderSide();
@@ -10626,8 +10738,30 @@
     /* 供 term-module 单行删除调用 */
     window.openTermDeleteModal = openTermDeleteModal;
 
-    function renderHeader() { const lv = document.getElementById("listView"); const isTerm = lv?.dataset.activeCatalog === "term"; const a = document.getElementById("glossaryHeaderArea"); const gi = document.getElementById("glossaryHeaderInline"); const hint = document.getElementById("termToolbarHint"); if (!a) return; if (!isTerm) { a.hidden = true; if (gi) gi.hidden = true; if (hint) hint.style.display = ""; const es = document.getElementById("glossaryEmptyState"); if (es) es.hidden = true; return; } const g = getCurG(); const isOrphan = currentGlossaryId === ORPHAN_GLOSSARY_ID; if (!g) { a.hidden = true; if (gi) gi.hidden = true; if (hint) hint.style.display = ""; const es = document.getElementById("glossaryEmptyState"); if (es) es.hidden = true; return; } a.hidden = false; if (gi) { gi.hidden = false; const ni = document.getElementById("glossaryHeaderNameInline"); if (ni) ni.textContent = g.name; } if (hint) hint.style.display = "none"; const d = document.getElementById("glossaryDescText"); if (d) d.innerHTML = g.description ? g.description : `<span class=\"glossary-desc-empty-text\">暂无描述，点击编辑按钮补充术语库说明。</span>`; const mc = document.getElementById("glossaryMetaCreator"); if (mc) mc.textContent = g.creator || "系统管理员"; const mt = document.getElementById("glossaryMetaCreatedAt"); if (mt) mt.textContent = g.createdAt || "—"; const md = document.getElementById("glossaryMetaDomain"); if (md) md.textContent = g.domain || "—"; if (isOrphan) { const dd = document.getElementById("glossaryDescText"); if (dd) dd.innerHTML = `<span class="glossary-desc-empty-text">这些术语的数据域已没有对应术语库（删除术语库或数据域不在已有库中）。术语本身仍保留在术语资产中：可新建同数据域术语库，或在术语编辑中调整数据域后归入现有术语库。</span>`; const md2 = document.getElementById("glossaryMetaDomain"); if (md2) md2.textContent = "未归属"; } const c = document.getElementById("glossaryTabTermCount"); const cnt = termCount(isOrphan ? ORPHAN_GLOSSARY_ID : g.id); if (c) c.textContent = cnt; const es = document.getElementById("glossaryEmptyState"); if (es) es.hidden = cnt > 0; const tt = document.querySelector("#listCatalogTermPanel .term-table"); if (tt) tt.hidden = cnt === 0; if (isOrphan) { if (window.BizTermUI?.setDomainFilter) window.BizTermUI.setDomainFilter(orphanDomainList()); } else if (g.domain && window.BizTermUI?.setDomainFilter) window.BizTermUI.setDomainFilter(g.domain); }
-    function selectG(id) { currentGlossaryId = id; persistCur(); renderSide(); renderHeader(); /* 切库后同步批量关联锁：离开任务所属库立即解锁右侧，切回重新锁定 */ if (typeof syncBatchMountLock === "function") syncBatchMountLock(); }
+    function renderHeader() { const lv = document.getElementById("listView"); const isTerm = lv?.dataset.activeCatalog === "term"; const a = document.getElementById("glossaryHeaderArea"); const gi = document.getElementById("glossaryHeaderInline"); const hint = document.getElementById("termToolbarHint"); if (!a) return; if (!isTerm) { a.hidden = true; if (gi) gi.hidden = true; if (hint) hint.style.display = ""; const es = document.getElementById("glossaryEmptyState"); if (es) es.hidden = true; return; } const g = getCurG(); const isOrphan = currentGlossaryId === ORPHAN_GLOSSARY_ID; if (!g) { a.hidden = true; if (gi) gi.hidden = true; if (hint) hint.style.display = ""; const es = document.getElementById("glossaryEmptyState"); if (es) es.hidden = true; return; } a.hidden = false; if (gi) { gi.hidden = false; const ni = document.getElementById("glossaryHeaderNameInline"); if (ni) ni.textContent = g.name; } if (hint) hint.style.display = "none"; const d = document.getElementById("glossaryDescText"); if (d) d.innerHTML = g.description ? g.description : `<span class=\"glossary-desc-empty-text\">暂无描述，点击编辑按钮补充术语库说明。</span>`; const mc = document.getElementById("glossaryMetaCreator"); if (mc) mc.textContent = g.creator || "系统管理员"; const mt = document.getElementById("glossaryMetaCreatedAt"); if (mt) mt.textContent = g.createdAt || "—"; const md = document.getElementById("glossaryMetaDomain"); if (md) md.textContent = g.domain || "—"; if (isOrphan) { const dd = document.getElementById("glossaryDescText"); if (dd) dd.innerHTML = `<span class="glossary-desc-empty-text">这些术语的数据域已没有对应术语库（删除术语库或数据域不在已有库中）。术语本身仍保留在术语资产中：可新建同数据域术语库，或在术语编辑中调整数据域后归入现有术语库。</span>`; const md2 = document.getElementById("glossaryMetaDomain"); if (md2) md2.textContent = "未归属"; } const c = document.getElementById("glossaryTabTermCount"); const cnt = termCount(isOrphan ? ORPHAN_GLOSSARY_ID : g.id); if (c) c.textContent = cnt; const es = document.getElementById("glossaryEmptyState"); if (es) es.hidden = cnt > 0; const tt = document.querySelector("#listCatalogTermPanel .term-table"); if (tt) tt.hidden = cnt === 0; /* 需求：术语库只是术语的归属 —— 表格按「术语库归属」过滤，不再按库的数据域过滤，
+   因此修改术语库的所属数据域不会影响库内术语；术语自身的数据域可独立设置 */
+if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrphan ? ORPHAN_GLOSSARY_ID : g.id); }
+    /* 关系图谱：只在图谱页签可见时重绘，保证「展示当前术语库的关联」而不是上一次的残留 */
+    function graphIsVisible() {
+      return Boolean(document.getElementById("listCatalogTermPanel")?.classList.contains("graph-mode"));
+    }
+    function refreshGraphIfVisible() {
+      if (!graphIsVisible()) return;
+      try {
+        window.renderGlossaryGraph?.();
+      } catch (_err) {
+        /* 图谱未初始化时忽略 */
+      }
+    }
+    /* term-module 数据落库后回调：图谱页签可见时才重画 */
+    window.renderGlossaryGraphIfDirty = refreshGraphIfVisible;
+    function selectG(id) { currentGlossaryId = id; persistCur(); renderSide(); renderHeader(); refreshGraphIfVisible(); /* 切库后同步批量关联锁：离开任务所属库立即解锁右侧，切回重新锁定 */ if (typeof syncBatchMountLock === "function") syncBatchMountLock(); }
+    /* 需求：窗口尺寸变了，只要停在图谱页签就立刻重画，避免节点错位 */
+    window.addEventListener("resize", () => {
+      if (!graphIsVisible()) return;
+      window.clearTimeout(window.__ggResizeTimer);
+      window.__ggResizeTimer = window.setTimeout(refreshGraphIfVisible, 180);
+    });
     function openGDrawer(mode, id) { const isEdit = mode === "edit"; editingGlossaryId = isEdit ? id || getCurG()?.id || "" : ""; const dr = document.getElementById("glossaryCreateDrawer"); const bd = document.getElementById("drawerBackdrop"); const n = document.getElementById("glossaryCreateName"); const d = document.getElementById("glossaryCreateDesc"); const o = document.getElementById("glossaryCreateDomain"); const hd = dr?.querySelector(".drawer-head span"); if (hd) hd.textContent = isEdit ? "编辑术语库" : "新建术语库"; if (!dr) return; const labels = (window.collectUniqueDomainLabels && window.collectUniqueDomainLabels()) || ["收入管理","成本管理","经营管理","合同管理","工程技术"]; if (o) { o.innerHTML = `<option value=\"\">请选择数据域</option>` + labels.map((x)=>`<option value=\"${x}\">${x}</option>`).join(""); if (!isEdit) o.value = ""; } if (isEdit && editingGlossaryId) { const g = getG(editingGlossaryId); if (n) n.value = g?.name || ""; if (d) d.value = g?.description || ""; if (o && g?.domain) o.value = g.domain; } else { if (n) n.value = ""; if (d) d.value = ""; } dr.hidden = false; if (bd) bd.hidden = false; if (n) setTimeout(()=>n.focus(), 60); }
     function closeGDrawer() { editingGlossaryId = ""; const dr = document.getElementById("glossaryCreateDrawer"); const bd = document.getElementById("drawerBackdrop"); if (dr) dr.hidden = true; if (bd) bd.hidden = true; }
     function saveGDrawer() { const n = (document.getElementById("glossaryCreateName")?.value || "").trim(); const d = (document.getElementById("glossaryCreateDesc")?.value || "").trim(); const o = (document.getElementById("glossaryCreateDomain")?.value || "").trim(); if (!n) { window.alert("请填写术语库名称"); document.getElementById("glossaryCreateName")?.focus(); return; } if (!o) { window.alert("请选择所属数据域"); document.getElementById("glossaryCreateDomain")?.focus(); return; } if (editingGlossaryId) { updateG(editingGlossaryId, { name: n, description: d, domain: o }); selectG(editingGlossaryId); } else { const it = createG({ name: n, description: d, domain: o }); selectG(it.id); } closeGDrawer(); }
@@ -10681,15 +10815,15 @@
     /* 术语所在路径：术语中心 / 术语库名 / 术语名；该数据域没有术语库时显示「未归属术语」。
        用于名称重名 / 同义词冲突提示，让用户知道冲突术语在「哪里」 */
     function termLocation(term) {
-      const domains = Array.isArray(term?.domains) && term.domains.length
-        ? term.domains
-        : String(term?.domain || "").split(/[、,，]/).map((d) => d.trim()).filter(Boolean);
-      const libs = glossaries.filter((g) => domains.includes(g.domain)).map((g) => g.name);
-      const node = libs.length ? libs.join("、") : "未归属术语";
+      /* 需求：术语的「位置」按术语库归属展示，与术语自身的数据域无关 */
+      const gid = String(term?.glossaryId || "").trim();
+      const lib = gid ? getG(gid) : null;
+      const libs = lib ? [lib.name] : [];
+      const node = lib ? lib.name : "未归属术语";
       return { libs, path: `术语中心 / ${node} / ${term?.name || "—"}` };
     }
 
-    window.GlossaryUI = { renderSide, renderHeader, selectG, openGDrawer, getCurG, termLocation };
+    window.GlossaryUI = { renderSide, renderHeader, selectG, openGDrawer, getCurG, termLocation, list: () => glossaries.slice(), has: (id) => glossaries.some((g) => g.id === id) };
 
     /* ===== 需求：术语库「关系图谱」页签 —— 展示当前术语库全部术语节点及其挂载的字段、指标、模型 ===== */
     (function initGlossaryRelationGraph() {
@@ -10698,13 +10832,18 @@
         field: { fill: "#60a5fa", stroke: "#3b82f6", r: 8 },
         metric: { fill: "#3b82f6", stroke: "#2563eb", r: 10 },
         model: { fill: "#1d4ed8", stroke: "#1e40af", r: 9 },
+        dataset: { fill: "#7c3aed", stroke: "#6d28d9", r: 9 },
       };
       const EDGE_STYLE = {
         "field-term": "#60a5fa",
         "term-metric": "#3b82f6",
         "model-term": "#1d4ed8",
         "model-field": "#93c5fd",
+        "model-dataset": "#c4b5fd",
+        "dataset-term": "#8b5cf6",
+        "dataset-field": "#a78bfa",
       };
+      const TYPE_LABEL = { term: "术语", field: "字段", metric: "指标", model: "模型", dataset: "数据集" };
       const COL_X = { model: 130, field: 450, term: 830, metric: 1210 };
       const ROW_GAP = 52, TOP_PAD = 50, SIDE_PAD = 60;
       /* 画布状态挂在各自的 wrap 元素上：术语库图谱与「单个术语」图谱互不干扰 */
@@ -10717,9 +10856,17 @@
 
       function collectGraphData() {
         const g = window.GlossaryUI?.getCurG?.();
-        const allTerms = window.TermModule?.readTerms?.() || [];
-        const domainsOf = (t) => t.domains || String(t.domain || "").split(/[、,，]/).map((d) => d.trim()).filter(Boolean);
-        const terms = g ? allTerms.filter((t) => domainsOf(t).includes(g.domain)) : [];
+        /* 术语与列表 / 徽章同源（BizTermUI 实例优先），杜绝「列表 67 条、图谱 0 条」 */
+        const allTerms = readAllTerms();
+        /* 需求：图谱按术语库归属取术语（与术语自身的数据域无关） */
+        const libIds = new Set((window.GlossaryUI?.list?.() || []).map((x) => String(x.id)));
+        const gidOf = (t) => String(t?.glossaryId || "").trim();
+        const curId = String(g?.id || "").trim();
+        const terms = !g
+          ? []
+          : curId === ORPHAN_GLOSSARY_ID
+          ? allTerms.filter((t) => { const gid = gidOf(t); return !gid || !libIds.has(gid); })
+          : allTerms.filter((t) => gidOf(t) === curId);
         const termIds = new Set(terms.map((t) => t.id));
         const fields = [];
         Object.entries(window.TermModule?.readFieldTermMap?.() || {}).forEach(([key, ids]) => {
@@ -10730,16 +10877,65 @@
         });
         const metrics = (window.MetricModule?.readMetrics?.() || []).filter((m) => (m.termIds || []).some((id) => termIds.has(id)));
         const modelSet = new Map();
-        terms.forEach((t) => (t.modelNames || []).forEach((n) => n && modelSet.set(n, { name: n, via: "term" })));
-        fields.forEach((f) => f.modelName && !modelSet.has(f.modelName) && modelSet.set(f.modelName, { name: f.modelName, via: "field" }));
-        /* 已挂载：挂了资产（字段 / 指标 / 模型 / 手动挂载），其余为「无挂载」 */
+        /* model → 引用它的术语 ids：统一由「术语关联模型」与「关联资产」两条来源汇总，
+           挂节点的边一律走这张表，避免出现「有模型节点却没连线」 */
+        const modelTerms = new Map();
+        const linkModel = (name, termId, via) => {
+          if (!name) return;
+          if (!modelSet.has(name)) modelSet.set(name, { name, via, termIds: [] });
+          if (!modelTerms.has(name)) modelTerms.set(name, new Set());
+          modelTerms.get(name).add(termId);
+        };
+        terms.forEach((t) => (t.modelNames || []).forEach((n) => linkModel(n, t.id, "term")));
+        /* 需求：术语的「关联资产」（mounts：模型 / 数据集 / 字段 / 维度 / 指标）必须出现在图谱里，
+           与旧的 modelNames、字段映射、指标回写合并去重 —— 否则手动 / 推荐挂载的资产在图谱中看不到 */
         const mountedIds = new Set();
+        const datasetSet = new Map();
+        terms.forEach((t) => {
+          (t.mounts || []).forEach((mt) => {
+            const name = String(mt?.name || "").trim();
+            if (!name) return;
+            const type = String(mt?.type || "").trim();
+            const path = String(mt?.path || "").trim();
+            if (type === "model") {
+              linkModel(name, t.id, "mount");
+            } else if (type === "dataset") {
+              const key = `ds:${path}|${name}`;
+              if (!datasetSet.has(key)) datasetSet.set(key, { key, name, modelName: path, termIds: [] });
+              const bucket = datasetSet.get(key);
+              if (!bucket.termIds.includes(t.id)) bucket.termIds.push(t.id);
+            } else if (type === "metric") {
+              const rid = String(mt?.key || "").replace(/^metric:/, "");
+              const hit = metrics.find((x) => x.id === rid || x.name === name);
+              if (hit) {
+                if (!(hit.termIds || []).includes(t.id)) hit.termIds = [...(hit.termIds || []), t.id];
+              } else {
+                metrics.push({ id: `mount:${name}`, name, code: mt?.meta || "指标", termIds: [t.id], via: "mount" });
+              }
+            } else {
+              /* field / dimension：dimension 与 field 同列展示，用 sub 标注类型 */
+              const key = path ? `${path}|${name}` : name;
+              const exist = fields.find((f) => f.key === key);
+              if (exist) {
+                if (!exist.termIds.includes(t.id)) exist.termIds.push(t.id);
+              } else {
+                fields.push({ key, modelName: path, field: name, termIds: [t.id], kind: type });
+              }
+            }
+            mountedIds.add(t.id);
+          });
+        });
+        /* 已挂载：挂了资产（字段 / 指标 / 模型 / 数据集 / 手动挂载），其余为「无挂载」 */
         fields.forEach((f) => f.termIds.forEach((id) => mountedIds.add(id)));
         metrics.forEach((m) => (m.termIds || []).forEach((id) => termIds.has(id) && mountedIds.add(id)));
         terms.forEach((t) => {
           if ((t.mounts || []).length || (t.modelNames || []).length) mountedIds.add(t.id);
         });
-        return { glossary: g, terms, fields, metrics, models: [...modelSet.values()], mountedIds };
+        const models = [...modelSet.values()];
+        models.forEach((m) => {
+          m.termIds = [...(modelTerms.get(m.name) || [])].filter((id) => termIds.has(id));
+        });
+        return { glossary: g, terms, fields, metrics, models, datasets: [...datasetSet.values()], mountedIds };
       }
 
       /* 布局：四列（模型 / 字段 / 术语 / 指标）按画布宽度均分，列内按画布高度垂直居中分布 */
@@ -10747,7 +10943,11 @@
         const nodes = [], edges = [], pos = new Map();
         const colX = layout.colX || COL_X;
         const height = layout.height || 460;
+        /* 图例筛选：未勾选的类型不摆放节点（数据保留，边随端点缺失自动隐藏） */
+        const legendTypes = layout.legendTypes instanceof Set ? layout.legendTypes : null;
+        const showType = (type) => !legendTypes || !legendTypes.size || legendTypes.has(type);
         const place = (type, list, make) => {
+          if (!showType(type)) return;
           const x = colX[type];
           const gap = list.length > 1 ? Math.min(76, Math.max(42, (height - 150) / (list.length - 1))) : 0;
           const startY = height / 2 - ((list.length - 1) * gap) / 2;
@@ -10758,29 +10958,46 @@
             nodes.push(node);
           });
         };
-        place("model", data.models, (m) => ({ id: "mo:" + m.name, type: "model", label: m.name, sub: m.via === "field" ? "字段所属模型" : "术语关联模型" }));
+        place("model", data.models, (m) => ({ id: "mo:" + m.name, type: "model", label: m.name, sub: m.via === "field" ? "字段所属模型" : m.via === "mount" ? "关联资产" : "术语关联模型" }));
+        place("dataset", data.datasets || [], (d) => ({ id: "ds:" + d.key, type: "dataset", label: d.name, sub: d.modelName || "数据集" }));
         place("field", data.fields, (f) => ({ id: "f:" + f.key, type: "field", label: f.field, sub: f.modelName }));
         place("term", data.terms, (t) => ({ id: "t:" + t.id, type: "term", label: t.name, sub: (t.domains && t.domains[0]) || t.domain || "" }));
         place("metric", data.metrics, (m) => ({ id: "m:" + m.id, type: "metric", label: m.name, sub: m.code || "指标" }));
-        data.fields.forEach((f) => f.termIds.forEach((tid) => edges.push({ from: "f:" + f.key, to: "t:" + tid, kind: "field-term" })));
-        data.models.forEach((m) => data.terms.forEach((t) => (t.modelNames || []).includes(m.name) && edges.push({ from: "mo:" + m.name, to: "t:" + t.id, kind: "model-term" })));
-        /* 字段归属于模型：补一条 模型 → 字段 的边，保证「模型 → 字段 → 术语 → 指标」整条链路连通 */
-        data.fields.forEach((f) => f.modelName && modelExists(data, f.modelName) && edges.push({ from: "mo:" + f.modelName, to: "f:" + f.key, kind: "model-field" }));
-        data.metrics.forEach((m) => (m.termIds || []).forEach((tid) => termExists(data, tid) && edges.push({ from: "t:" + tid, to: "m:" + m.id, kind: "term-metric" })));
+        edges.push(...buildEdges(data));
         return { nodes, edges, pos };
       }
 
       function termExists(data, id) { return data.terms.some((t) => t.id === id); }
       function modelExists(data, name) { return data.models.some((m) => m.name === name); }
 
-      /* ===== 需求：挂载状态筛选 + 图例类型筛选 ===== */
+      /* 画布不代表默认为已挂载：mode = mounted / unmounted / all；legendTypes 为空集表示不限类型 */
+
+      /* 两条布局（分列 / 流式）共用的连线规则：
+         模型 → 数据集 → 字段 → 术语 → 指标，
+         数据来源统一为各自节点上的 termIds / modelName —— 含「关联资产」挂载进来的资产 */
       function buildEdges(data) {
         const edges = [];
-        data.fields.forEach((f) => f.termIds.forEach((tid) => edges.push({ from: "f:" + f.key, to: "t:" + tid, kind: "field-term" })));
-        data.models.forEach((m) => data.terms.forEach((t) => (t.modelNames || []).includes(m.name) && edges.push({ from: "mo:" + m.name, to: "t:" + t.id, kind: "model-term" })));
+        const push = (from, to, kind) => edges.push({ from, to, kind });
+        (data.datasets || []).forEach((d) => {
+          const id = "ds:" + d.key;
+          /* 数据集归属于模型 */
+          d.modelName && modelExists(data, d.modelName) && push("mo:" + d.modelName, id, "model-dataset");
+          (d.termIds || []).forEach((tid) => termExists(data, tid) && push(id, "t:" + tid, "dataset-term"));
+          /* 数据集 → 其模型下的字段 */
+          data.fields.forEach((f) => f.modelName === d.modelName && push(id, "f:" + f.key, "dataset-field"));
+        });
+        data.fields.forEach((f) => f.termIds.forEach((tid) => termExists(data, tid) && push("f:" + f.key, "t:" + tid, "field-term")));
         /* 字段归属于模型：补一条 模型 → 字段 的边，保证「模型 → 字段 → 术语 → 指标」整条链路连通 */
-        data.fields.forEach((f) => f.modelName && modelExists(data, f.modelName) && edges.push({ from: "mo:" + f.modelName, to: "f:" + f.key, kind: "model-field" }));
-        data.metrics.forEach((m) => (m.termIds || []).forEach((tid) => termExists(data, tid) && edges.push({ from: "t:" + tid, to: "m:" + m.id, kind: "term-metric" })));
+        data.fields.forEach((f) => f.modelName && modelExists(data, f.modelName) && push("mo:" + f.modelName, "f:" + f.key, "model-field"));
+        /* 连线来源统一为 model.termIds；老调用方只给了 name 时退回按 modelNames 反推 */
+        data.models.forEach((m) => {
+          const ids =
+            m.termIds && m.termIds.length
+              ? m.termIds
+              : (data.terms || []).filter((t) => (t.modelNames || []).includes(m.name)).map((t) => t.id);
+          ids.forEach((tid) => termExists(data, tid) && push("mo:" + m.name, "t:" + tid, "model-term"));
+        });
+        data.metrics.forEach((m) => (m.termIds || []).forEach((tid) => termExists(data, tid) && push("t:" + tid, "m:" + m.id, "term-metric")));
         return edges;
       }
 
@@ -10791,43 +11008,67 @@
         if (mode === "mounted") terms = terms.filter((t) => mounted.has(t.id));
         if (mode === "unmounted") terms = terms.filter((t) => !mounted.has(t.id));
         const termSet = new Set(terms.map((t) => t.id));
-        let fields = (data.fields || []).filter((f) => f.termIds.some((id) => termSet.has(id)));
-        let metrics = (data.metrics || []).filter((m) => (m.termIds || []).some((id) => termSet.has(id)));
+        /* 资产节点带上「属于当前展示术语」的 termIds，保证连线不会因为筛选而残留 */
+        let fields = (data.fields || [])
+          .map((f) => ({ ...f, termIds: f.termIds.filter((id) => termSet.has(id)) }))
+          .filter((f) => f.termIds.length);
+        let metrics = (data.metrics || [])
+          .map((m) => ({ ...m, termIds: (m.termIds || []).filter((id) => termSet.has(id)) }))
+          .filter((m) => m.termIds.length);
+        let datasets = (data.datasets || [])
+          .map((d) => ({ ...d, termIds: (d.termIds || []).filter((id) => termSet.has(id)) }))
+          .filter((d) => d.termIds.length);
         if (mode === "unmounted") {
           /* 无挂载术语没有任何资产，资产侧节点全部清空 */
           fields = [];
           metrics = [];
+          datasets = [];
         }
-        if (legendTypes && legendTypes.size) {
-          if (!legendTypes.has("field")) fields = [];
-          if (!legendTypes.has("metric")) metrics = [];
-        }
+        /* 图例类型筛选不在这里删数据 —— 改为布局层的「节点显隐」控制，
+           避免术语被隐藏后模型 / 字段被级联清空导致画布全白 */
+        /* 模型来源：术语关联模型 + 关联资产里的模型 + 字段所属模型（与 collectGraphData 同口径） */
         const modelSet = new Map();
-        terms.forEach((t) => (t.modelNames || []).forEach((n) => n && modelSet.set(n, { name: n, via: "term" })));
-        fields.forEach((f) => f.modelName && !modelSet.has(f.modelName) && modelSet.set(f.modelName, { name: f.modelName, via: "field" }));
+        const modelTerms = new Map();
+        const linkModel = (name, termId, via) => {
+          if (!name) return;
+          if (!modelSet.has(name)) modelSet.set(name, { name, via, termIds: [] });
+          if (!modelTerms.has(name)) modelTerms.set(name, new Set());
+          modelTerms.get(name).add(termId);
+        };
+        terms.forEach((t) => (t.modelNames || []).forEach((n) => linkModel(n, t.id, "term")));
+        terms.forEach((t) => (t.mounts || []).forEach((mt) => mt?.type === "model" && linkModel(String(mt.name || "").trim(), t.id, "mount")));
+        fields.forEach((f) => f.modelName && !modelSet.has(f.modelName) && linkModel(f.modelName, "", "field"));
+        datasets.forEach((d) => d.modelName && !modelSet.has(d.modelName) && linkModel(d.modelName, "", "dataset"));
         let models = [...modelSet.values()];
-        if (legendTypes && legendTypes.size && !legendTypes.has("model")) models = [];
-        let keptTerms = terms;
-        if (legendTypes && legendTypes.size && !legendTypes.has("term")) keptTerms = [];
-        return { glossary: data.glossary, terms: keptTerms, fields, metrics, models, mountedIds: mounted };
+        models.forEach((m) => {
+          m.termIds = [...(modelTerms.get(m.name) || [])].filter((id) => termSet.has(id));
+        });
+        /* 图例筛选在布局层控制节点显隐，这里始终返回完整数据集合 */
+        return { glossary: data.glossary, terms, fields, metrics, models, datasets, mountedIds: mounted };
       }
 
       /* ===== 需求：流式布局 —— 从左到右依次摆放，到画布右侧折行；
              全部模式下「已挂载链路」在上、「无挂载术语」在下 ===== */
-      const FLOW_STEP = { model: 158, field: 136, term: 150, metric: 152 };
+      const FLOW_STEP = { model: 158, dataset: 150, field: 136, term: 150, metric: 152 };
       const FLOW_ROW_H = 86, FLOW_TOP = 58, BAND_GAP = 52;
 
       function flowItemMatrix(data, opts = {}) {
         const { termsOnly = false, mountedIds, keepMounted = true, allTerms = false } = opts;
+        /* 图例筛选：未勾选的类型不摆放节点（数据保留，边随端点缺失自动隐藏） */
+        const legendTypes = opts.legendTypes instanceof Set ? opts.legendTypes : null;
+        const showType = (type) => !legendTypes || !legendTypes.size || legendTypes.has(type);
         const items = [];
         if (!termsOnly) {
-          data.models.forEach((m) => items.push({ type: "model", make: () => ({ id: "mo:" + m.name, type: "model", label: m.name, sub: m.via === "field" ? "字段所属模型" : "术语关联模型" }) }));
-          data.fields.forEach((f) => items.push({ type: "field", make: () => ({ id: "f:" + f.key, type: "field", label: f.field, sub: f.modelName }) }));
+          if (showType("model")) data.models.forEach((m) => items.push({ type: "model", make: () => ({ id: "mo:" + m.name, type: "model", label: m.name, sub: m.via === "field" ? "字段所属模型" : m.via === "mount" ? "关联资产" : "术语关联模型" }) }));
+          if (showType("dataset")) (data.datasets || []).forEach((d) => items.push({ type: "dataset", make: () => ({ id: "ds:" + d.key, type: "dataset", label: d.name, sub: d.modelName || "数据集" }) }));
+          if (showType("field")) data.fields.forEach((f) => items.push({ type: "field", make: () => ({ id: "f:" + f.key, type: "field", label: f.field, sub: f.kind === "dimension" ? `维度 · ${f.modelName || ""}` : f.modelName }) }));
         }
-        (data.terms || [])
-          .filter((t) => (allTerms ? true : Boolean(mountedIds && mountedIds.has(t.id)) === keepMounted))
-          .forEach((t) => items.push({ type: "term", make: () => ({ id: "t:" + t.id, type: "term", label: t.name, sub: (t.domains && t.domains[0]) || t.domain || "" }) }));
-        if (!termsOnly) {
+        if (showType("term")) {
+          (data.terms || [])
+            .filter((t) => (allTerms ? true : Boolean(mountedIds && mountedIds.has(t.id)) === keepMounted))
+            .forEach((t) => items.push({ type: "term", make: () => ({ id: "t:" + t.id, type: "term", label: t.name, sub: (t.domains && t.domains[0]) || t.domain || "" }) }));
+        }
+        if (!termsOnly && showType("metric")) {
           data.metrics.forEach((m) => items.push({ type: "metric", make: () => ({ id: "m:" + m.id, type: "metric", label: m.name, sub: m.code || "指标" }) }));
         }
         return items;
@@ -10865,11 +11106,11 @@
           cursorY += rowH + BAND_GAP;
         };
         if (layout.bands) {
-          addBand("已挂载链路（术语 + 关联资产）", false, flowItemMatrix(data, { mountedIds, keepMounted: true }));
-          addBand("无挂载术语（未挂载任何资产）", true, flowItemMatrix(data, { mountedIds, keepMounted: false, termsOnly: true }));
+          addBand("已挂载链路（术语 + 关联资产）", false, flowItemMatrix(data, { mountedIds, keepMounted: true, legendTypes: layout.legendTypes }));
+          addBand("无挂载术语（未挂载任何资产）", true, flowItemMatrix(data, { mountedIds, keepMounted: false, termsOnly: true, legendTypes: layout.legendTypes }));
         } else {
           /* 单分区（无挂载模式）：数据已按模式过滤，直接全量流式摆放 */
-          addBand("", false, flowItemMatrix(data, { mountedIds, allTerms: true }));
+          addBand("", false, flowItemMatrix(data, { mountedIds, allTerms: true, legendTypes: layout.legendTypes }));
         }
         return { nodes, edges: buildEdges(data), pos, bands, heightNeeded: cursorY + 40 };
       }
@@ -10983,11 +11224,24 @@
       function renderGraphInto(svg, wrap, data, opts = {}) {
         if (!svg || !wrap || !data) return;
         const st = stateOf(wrap);
+        /* 图例筛选只控制「哪类节点显示」，不再从数据里删节点：
+           否则术语被隐藏后模型 / 字段会跟着被清空，画布整个变白 */
+        const legendTypes = opts.legendTypes instanceof Set ? opts.legendTypes : null;
+        const showType = (type) => !legendTypes || !legendTypes.size || legendTypes.has(type);
         const stats = opts.statsEl || (opts.statsId ? document.getElementById(opts.statsId) : null);
         const empty = opts.emptyEl || (opts.emptyId ? document.getElementById(opts.emptyId) : null);
-        const total =
-          (data.terms?.length || 0) + (data.fields?.length || 0) + (data.metrics?.length || 0) + (data.models?.length || 0);
-        if (stats) stats.textContent = `术语 ${data.terms.length} · 字段 ${data.fields.length} · 指标 ${data.metrics.length} · 模型 ${data.models.length}`;
+        const nTerms = showType("term") ? data.terms.length : 0;
+        const nModels = showType("model") ? data.models.length : 0;
+        const nDatasets = showType("dataset") ? (data.datasets?.length || 0) : 0;
+        const nFields = showType("field") ? data.fields.length : 0;
+        const nMetrics = showType("metric") ? data.metrics.length : 0;
+        const total = nTerms + nModels + nDatasets + nFields + nMetrics;
+        if (stats) {
+          stats.textContent =
+            `术语 ${nTerms} · 模型 ${nModels}` +
+            (showType("dataset") && nDatasets ? ` · 数据集 ${nDatasets}` : "") +
+            ` · 字段 ${nFields} · 指标 ${nMetrics}`;
+        }
         if (empty) {
           empty.hidden = total > 0;
           if (!total && opts.emptyText) {
@@ -11011,17 +11265,28 @@
             padRight,
             bands: opts.layout === "bands",
             mountedIds: opts.mountedIds,
+            legendTypes,
           });
           /* 节点多了就加高画布，容器可滚动，不会被裁掉 */
           height = Math.max(baseHeight, built.heightNeeded);
         } else {
-          const colX = {
-            model: Math.round(width * 0.12),
-            field: Math.round(width * 0.38),
-            term: Math.round(width * 0.63),
-            metric: Math.round(width * 0.88),
-          };
-          built = buildNodesEdges(data, { colX, height });
+          /* 五列：模型 → 数据集 → 字段 → 术语 → 指标（没有数据集时字段自动占位更宽的一侧） */
+          const withDs = (data.datasets || []).length > 0;
+          const colX = withDs
+            ? {
+                model: Math.round(width * 0.1),
+                dataset: Math.round(width * 0.3),
+                field: Math.round(width * 0.5),
+                term: Math.round(width * 0.72),
+                metric: Math.round(width * 0.92),
+              }
+            : {
+                model: Math.round(width * 0.12),
+                field: Math.round(width * 0.38),
+                term: Math.round(width * 0.63),
+                metric: Math.round(width * 0.88),
+              };
+          built = buildNodesEdges(data, { colX, height, legendTypes });
         }
         const { nodes, edges, pos } = built;
         svg.setAttribute("width", width);
@@ -11051,7 +11316,7 @@
             <circle r="${st.r}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="1.6"></circle>
             <text y="${st.r + 14}" text-anchor="middle">${esc(clip(n.label, n.type === "term" ? 12 : 10))}</text>
             ${n.sub ? `<text class="gg-sub" y="${st.r + 27}" text-anchor="middle">${esc(clip(n.sub, 9))}</text>` : ""}
-            <title>${esc(title)}（${{ term: "术语", field: "字段", metric: "指标", model: "模型" }[n.type]}）</title>
+            <title>${esc(title)}（${TYPE_LABEL[n.type] || "资产"}）</title>
           </g>`;
         });
         html += `</g>`;
@@ -11088,9 +11353,10 @@
       /* ===== 术语库图谱专属：挂载筛选（展示全部 / 已挂载 / 无挂载）+ 右上可点击图例 ===== */
       const LEGEND_META = [
         { type: "term", label: "术语" },
+        { type: "model", label: "模型" },
+        { type: "dataset", label: "数据集" },
         { type: "field", label: "字段" },
         { type: "metric", label: "指标" },
-        { type: "model", label: "模型" },
       ];
       const MODE_EMPTY_TEXT = {
         all: "当前术语库暂无术语，先在「术语」页签创建或导入。",
@@ -11116,6 +11382,7 @@
           field: (data.fields || []).length,
           metric: (data.metrics || []).length,
           model: (data.models || []).length,
+          dataset: (data.datasets || []).length,
         };
         box.innerHTML =
           `<div class="lg-tip">点击图例只看该类型</div>` +
@@ -11148,7 +11415,7 @@
 
       window.renderGlossaryGraph = function renderGlossaryGraph() {
         const raw = collectGraphData();
-        const data = filterGraphData(raw, graphMountMode, graphLegendTypes);
+        const data = filterGraphData(raw, graphMountMode, null);
         renderGraphInto(document.getElementById("glossaryGraphSvg"), document.getElementById("glossaryGraphWrap"), data, {
           statsId: "glossaryGraphStats",
           emptyId: "glossaryGraphEmpty",
@@ -11157,9 +11424,11 @@
           layout: graphMountMode === "all" ? "bands" : graphMountMode === "unmounted" ? "flow" : "columns",
           mountedIds: raw.mountedIds,
           legend: true,
+          /* 图例筛选：只控制节点显隐，不改数据集合 */
+          legendTypes: graphLegendTypes,
         });
         syncGraphModeUi();
-        renderGraphLegend(filterGraphData(raw, graphMountMode, null));
+        renderGraphLegend(data);
       };
     })();
     let editingGlossaryId = "";
@@ -11345,6 +11614,16 @@
     const catalogBatchMountConfirmBtnEl = document.getElementById("catalogBatchMountConfirmBtn");
     const termBatchMountJobEl = document.getElementById("termBatchMountJob");
     const termBatchMountJobTextEl = document.getElementById("termBatchMountJobText");
+    const catalogBatchLibraryPanelEl = document.getElementById("catalogBatchLibraryPanel");
+    const catalogBatchLibrarySelectEl = document.getElementById("catalogBatchLibrarySelect");
+    const catalogBatchLibraryNewWrapEl = document.getElementById("catalogBatchLibraryNewWrap");
+    const catalogBatchLibraryNewNameEl = document.getElementById("catalogBatchLibraryNewName");
+    const catalogBatchLibraryNewDomainEl = document.getElementById("catalogBatchLibraryNewDomain");
+    const catalogBatchLibraryKeepEl = document.getElementById("catalogBatchLibraryKeep");
+    const catalogBatchLibraryConfirmBtnEl = document.getElementById("catalogBatchLibraryConfirmBtn");
+    const catalogBatchParentPanelEl = document.getElementById("catalogBatchParentPanel");
+    const catalogBatchParentSelectEl = document.getElementById("catalogBatchParentSelect");
+    const catalogBatchParentConfirmBtnEl = document.getElementById("catalogBatchParentConfirmBtn");
     const catalogBatchConfirmBtnEl = document.getElementById("catalogBatchConfirmBtn");
     const catalogBatchOnlineBtnEl = document.getElementById("catalogBatchOnlineBtn");
     const catalogBatchOfflineBtnEl = document.getElementById("catalogBatchOfflineBtn");
@@ -11739,7 +12018,7 @@
       (window.MetricModule?.readMetrics?.() || []).forEach((m) => {
         if (m.domain) labels.add(m.domain);
       });
-      (window.TermModule?.readTerms?.() || []).forEach((t) => {
+      (readAllTerms()).forEach((t) => {
         const list = Array.isArray(t.domains) && t.domains.length
           ? t.domains
           : String(t.domain || "").split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
@@ -14758,6 +15037,136 @@
       );
     }
 
+    /* ===== 需求：批量设置术语库 —— 多选术语后移入已有库，或现场新建库并把术语放进去 ===== */
+    const BATCH_LIBRARY_NEW = "__new__";
+
+    function fillCatalogBatchLibrarySelect() {
+      const list = glossaries.filter((g) => g && g.id && g.id !== ORPHAN_GLOSSARY_ID);
+      if (catalogBatchLibrarySelectEl) {
+        catalogBatchLibrarySelectEl.innerHTML =
+          list
+            .map(
+              (g) =>
+                `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}（${escapeHtml(g.domain || "未设置数据域")}）</option>`
+            )
+            .join("") + `<option value="${BATCH_LIBRARY_NEW}">＋ 新建术语库</option>`;
+        const cur = getCurG()?.id || "";
+        catalogBatchLibrarySelectEl.value = list.some((g) => g.id === cur) ? cur : list[0]?.id || BATCH_LIBRARY_NEW;
+      }
+      const labels =
+        (window.collectUniqueDomainLabels && window.collectUniqueDomainLabels()) ||
+        ["收入管理", "成本管理", "经营管理", "合同管理", "工程技术"];
+      if (catalogBatchLibraryNewDomainEl) {
+        catalogBatchLibraryNewDomainEl.innerHTML =
+          `<option value="">请选择数据域</option>` +
+          labels.map((x) => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
+      }
+      if (catalogBatchLibraryNewNameEl) catalogBatchLibraryNewNameEl.value = "";
+      if (catalogBatchLibraryKeepEl) catalogBatchLibraryKeepEl.checked = false;
+      syncBatchLibraryNewForm();
+    }
+
+    function syncBatchLibraryNewForm() {
+      const isNew = catalogBatchLibrarySelectEl?.value === BATCH_LIBRARY_NEW;
+      if (catalogBatchLibraryNewWrapEl) catalogBatchLibraryNewWrapEl.hidden = !isNew;
+    }
+
+    function confirmCatalogBatchLibrary() {
+      const { catalog } = catalogBatchContext;
+      const selected = getCatalogBatchSelection(catalog);
+      if (!selected.count) {
+        setTip("请先勾选要操作的术语");
+        return;
+      }
+      const choice = String(catalogBatchLibrarySelectEl?.value || "").trim();
+      let glossaryId = "";
+      let libraryName = "";
+      let newLibraryId = "";
+      if (choice === BATCH_LIBRARY_NEW) {
+        const name = String(catalogBatchLibraryNewNameEl?.value || "").trim();
+        const newDomain = String(catalogBatchLibraryNewDomainEl?.value || "").trim();
+        if (!name) {
+          setTip("请填写新术语库名称");
+          catalogBatchLibraryNewNameEl?.focus();
+          return;
+        }
+        if (!newDomain) {
+          setTip("请选择新术语库所属数据域");
+          catalogBatchLibraryNewDomainEl?.focus();
+          return;
+        }
+        if (glossaries.some((g) => g && g.name === name)) {
+          setTip(`已存在同名术语库「${name}」`);
+          return;
+        }
+        const created = createG({ name, description: "", domain: newDomain });
+        newLibraryId = created?.id || "";
+        glossaryId = newLibraryId;
+        libraryName = name;
+      } else {
+        const g = getG(choice);
+        if (!g) {
+          setTip("请选择目标术语库");
+          return;
+        }
+        glossaryId = g.id;
+        libraryName = g.name;
+      }
+      const count = window.BizTermUI?.batchSetLibrary?.({ ids: selected.ids, glossaryId }) || 0;
+      closeCatalogBatchOverlay();
+      if (!count) {
+        setTip("所选术语无需调整归属");
+        return;
+      }
+      /* 新建的库：切过去直接看到移入结果 */
+      if (newLibraryId) selectG(newLibraryId);
+      else {
+        renderSide();
+        renderHeader();
+      }
+      setTip(`已将 ${count} 条术语归入术语库「${libraryName}」（术语自身的数据域未改动）`);
+    }
+
+    /* ===== 需求：批量设置上级术语 —— 多选术语后统一挂到某个上级术语下（或提升为根术语） ===== */
+    function fillCatalogBatchParentSelect(ids) {
+      const list = window.BizTermUI?.getBatchParentCandidates?.(ids) || [];
+      if (catalogBatchParentSelectEl) {
+        catalogBatchParentSelectEl.innerHTML =
+          `<option value="">无（作为根术语）</option>` +
+          list
+            .map(
+              (item) =>
+                `<option value="${escapeHtml(item.id)}">${escapeHtml(item.chain ? `${item.chain} / ${item.name}` : item.name)}</option>`
+            )
+            .join("");
+        catalogBatchParentSelectEl.value = "";
+        /* 重填选项后同步「可搜索下拉」的显示文本 */
+        catalogBatchParentSelectEl.__sselSync?.();
+      }
+    }
+
+    function confirmCatalogBatchParent() {
+      const { catalog } = catalogBatchContext;
+      const selected = getCatalogBatchSelection(catalog);
+      if (!selected.count) {
+        setTip("请先勾选要操作的术语");
+        return;
+      }
+      const parentTermId = String(catalogBatchParentSelectEl?.value || "").trim();
+      const parentName = parentTermId
+        ? String(catalogBatchParentSelectEl?.selectedOptions?.[0]?.textContent || "").trim().split("/").pop()?.trim()
+        : "";
+      const count = window.BizTermUI?.batchSetParent?.({ ids: selected.ids, parentTermId }) || 0;
+      closeCatalogBatchOverlay();
+      if (!count) {
+        setTip("所选术语无需调整上级术语");
+        return;
+      }
+      renderSide();
+      renderHeader();
+      setTip(`已将 ${count} 条术语${parentName ? `挂到上级术语「${parentName}」下` : "提升为根术语"}`);
+    }
+
     function openCatalogBatchOverlay(action) {
       const catalog = currentListCatalog();
       const selected = getCatalogBatchSelection(catalog);
@@ -14772,15 +15181,29 @@
       const isMove = action === "move-domain";
       const isOnline = action === "online";
       const isBatchMount = action === "set-mount";
+      const isBatchLibrary = action === "set-library";
+      const isBatchParent = action === "set-parent";
       if (catalogBatchMovePanelEl) catalogBatchMovePanelEl.hidden = !isMove;
       if (catalogBatchOnlinePanelEl) catalogBatchOnlinePanelEl.hidden = !isOnline;
       if (catalogBatchMountPanelEl) catalogBatchMountPanelEl.hidden = !isBatchMount;
+      if (catalogBatchLibraryPanelEl) catalogBatchLibraryPanelEl.hidden = !isBatchLibrary;
+      if (catalogBatchParentPanelEl) catalogBatchParentPanelEl.hidden = !isBatchParent;
       if (catalogBatchConfirmBtnEl) catalogBatchConfirmBtnEl.hidden = !isMove;
       if (catalogBatchMountConfirmBtnEl) catalogBatchMountConfirmBtnEl.hidden = !isBatchMount;
+      if (catalogBatchLibraryConfirmBtnEl) catalogBatchLibraryConfirmBtnEl.hidden = !isBatchLibrary;
+      if (catalogBatchParentConfirmBtnEl) catalogBatchParentConfirmBtnEl.hidden = !isBatchParent;
       if (catalogBatchOnlineBtnEl) catalogBatchOnlineBtnEl.hidden = !isOnline;
       if (catalogBatchOfflineBtnEl) catalogBatchOfflineBtnEl.hidden = !isOnline;
       if (catalogBatchTitleEl) {
-        catalogBatchTitleEl.textContent = isMove ? "批量移动域" : isOnline ? "批量上下线" : "批量设置关联";
+        catalogBatchTitleEl.textContent = isMove
+          ? "批量移动域"
+          : isOnline
+          ? "批量上下线"
+          : isBatchLibrary
+          ? "批量设置术语库"
+          : isBatchParent
+          ? "批量设置上级术语"
+          : "批量设置关联";
       }
       /* 只有「批量设置关联」用加宽弹窗 */
       if (catalogBatchOverlayEl) catalogBatchOverlayEl.classList.toggle("is-wide", isBatchMount);
@@ -14799,6 +15222,18 @@
         }
         batchMountContext = { ids: [...selected.ids], types: [], items: [], off: new Set(), dropped: new Set(), manual: new Map() };
         syncBatchMountAuto();
+        if (catalogBatchOverlayEl) catalogBatchOverlayEl.hidden = false;
+        return;
+      }
+      if (isBatchLibrary) {
+        if (catalogBatchHintEl) catalogBatchHintEl.textContent = `已选择 ${selected.count} 条术语，将把它们放进所选术语库`;
+        fillCatalogBatchLibrarySelect();
+        if (catalogBatchOverlayEl) catalogBatchOverlayEl.hidden = false;
+        return;
+      }
+      if (isBatchParent) {
+        if (catalogBatchHintEl) catalogBatchHintEl.textContent = `已选择 ${selected.count} 条术语，将为它们设置统一的上级术语`;
+        fillCatalogBatchParentSelect(selected.ids);
         if (catalogBatchOverlayEl) catalogBatchOverlayEl.hidden = false;
         return;
       }
@@ -14898,6 +15333,22 @@
       if (action === "set-mount") {
         if (catalog !== "term") {
           setTip("批量设置关联仅支持术语库");
+          return;
+        }
+        openCatalogBatchOverlay(action);
+        return;
+      }
+      if (action === "set-library") {
+        if (catalog !== "term") {
+          setTip("批量设置术语库仅支持术语");
+          return;
+        }
+        openCatalogBatchOverlay(action);
+        return;
+      }
+      if (action === "set-parent") {
+        if (catalog !== "term") {
+          setTip("批量设置上级术语仅支持术语");
           return;
         }
         openCatalogBatchOverlay(action);
@@ -15374,16 +15825,9 @@
           upstream: ["（待接入血缘平台）"],
           downstream: ["智能消费端应用"],
         },
-        datasets: (canvasDatasets.length ? canvasDatasets : existing?.datasets) || [{
-          id: `ds-${window.SemanticBridge.slugify(currentModelName)}`,
-          name: `${currentModelName}数据集`,
-          domain: "biz",
-          description: `${currentModelName}可查询数据集`,
-          keywords: [currentModelName],
-          dimensions: [{ name: "组织名称", dataType: "string", synonyms: ["组织"], description: "组织维度", fqn: "warehouse.dim.org.org_name" }],
-          measures: [],
-          metrics: [{ name: "金额合计", dataType: "number", synonyms: ["金额"], description: "金额指标", formula: "SUM(金额)", businessCaliber: "以业务建模口径为准", fqn: "warehouse.dwd.fact.amount" }],
-        }],
+        /* 需求：数据集 = 「关联配置」画布上的表节点（join-table-card 落库）——
+           画布无表时不再造兜底 mock 数据集，保留已落库内容，保证关联资产候选与页面节点一致 */
+        datasets: canvasDatasets.length ? canvasDatasets : (existing?.datasets || []),
         /* 字段设置按 field-group 随模型落库，术语「关联资产」的字段候选由此读取 */
         fieldSettings: collectModelFieldSettings(),
         docIds: existing?.docIds || [],
@@ -15642,6 +16086,9 @@
     document.getElementById("closeCatalogBatchBtn")?.addEventListener("click", closeCatalogBatchOverlay);
     document.getElementById("catalogBatchCancelBtn")?.addEventListener("click", closeCatalogBatchOverlay);
     catalogBatchConfirmBtnEl?.addEventListener("click", confirmCatalogBatchMove);
+    catalogBatchLibraryConfirmBtnEl?.addEventListener("click", confirmCatalogBatchLibrary);
+    catalogBatchLibrarySelectEl?.addEventListener("change", syncBatchLibraryNewForm);
+    catalogBatchParentConfirmBtnEl?.addEventListener("click", confirmCatalogBatchParent);
     catalogBatchOnlineBtnEl?.addEventListener("click", () => confirmCatalogBatchOnline(true));
     catalogBatchOfflineBtnEl?.addEventListener("click", () => confirmCatalogBatchOnline(false));
     /* 批量设置术语类型：切换类型即刻按数据域重算推荐 */
