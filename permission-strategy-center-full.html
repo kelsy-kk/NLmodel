@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>权限策略中心｜原型（扩展术语+文档权限版）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme:{
+    extend:{
+      colors:{
+        primary:'#165DFF', danger:'#F53F3F', success:'#00B42A', warn:'#FF7D00', gray:'#86909C'
+      }
+    }
+  }
+}
+</script>
+<style>
+.page{display:none;}
+.page.active{display:block;}
+.drawer{transform: translateX(100%);transition:0.3s ease;}
+.drawer.open{transform: translateX(0);}
+.modal{background:rgba(0,0,0,0.4);display:none;}
+.modal.open{display:flex;}
+.condition-item{border:1px solid #e5e6eb;border-radius:6px;padding:8px 10px;margin:6px 0;background:#fafbfc;}
+.tree-node{padding:4px 6px;cursor:pointer;border-radius:4px;}
+.tree-node:hover{background:#f2f3f5;}
+.menu-item.active{background:#e8f0ff; color:#165DFF; font-weight:500; }
+.tag-model{ background:#e8f0ff;color:#165DFF; }
+.tag-dataset{ background:#fff7e8;color:#ff7d00; }
+.tag-field{ background:#f2f3f5;color:#64748b; }
+.tag-term{background:#e1f5fe;color:#0288d1;}
+.tag-doc{background:#f3e5f5;color:#7b1fa2;}
+.tree-toggle{ cursor:pointer; user-select:none; }
+.tree-children.collapsed{ display:none; }
+.res-children.collapsed{ display:none; }
+.res-row{ display:flex; align-items:center; min-height:24px; border-radius:4px; }
+.res-row:hover{ background:#f2f3f5; }
+.res-toggle{ cursor:pointer; user-select:none; width:13px; display:inline-block; text-align:center;
+               font-size:13px; line-height:1; color:#86909C; flex-shrink:0; }
+.res-hit > .res-row, .res-hit.res-row{ background:#FFF1D6; color:#9A4B00; box-shadow:inset 2px 0 0 #FF7D00; }
+.org-row:hover, .role-row:hover{ background:#f2f3f5; }
+.chip-org{ background:#e8f0ff;color:#165DFF; border-radius:4px; padding:2px 6px; }
+.chip-role{ background:#fff7e8;color:#ff7d00; border-radius:4px; padding:2px 6px; }
+.chip-ex{ background:#f2f3f5;color:#64748b; border-radius:4px; padding:2px 6px; }
+.chip-ex .ex-del{ margin-left:4px; cursor:pointer; color:#86909C; }
+.chip-ex:hover{ background:#fee8e8;color:#F53F3F; }
+.chip-ex:hover .ex-del{ color:#F53F3F; }
+tbody tr.role-row td{ padding:6px 8px; border-bottom:1px solid #f2f3f5; }
+.asset-node.sel{ background:#e8f0ff;color:#165DFF; font-weight:500; }
+#toast{ position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); opacity:0;
+          transition:.25s ease; z-index:60; background:#1d2129; color:#fff; padding:10px 18px;
+          border-radius:6px; font-size:13px; pointer-events:none; max-width:70vw; }
+#toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+.badge-dirty{ background:#fff7e8;color:#ff7d00; font-size:11px; padding:2px 8px; border-radius:10px; }
+.sim-box{ border-left:3px solid #165DFF; background:#f7faff; padding:8px 10px; border-radius:4px; font-size:12px; }
+.tab-btn{padding:6px 12px;border:1px solid #e5e6eb;border-bottom:none;border-radius:4px 4px 0 0;cursor:pointer;}
+.tab-btn.active{background:#165DFF;color:#fff;border-color:#165DFF;}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-700">
+<div class="flex h-screen overflow-hidden">
+  <!-- 左侧菜单【已新增：文档策略提议工作台】 -->
+  <aside class="w-60 bg-white border-r border-slate-200 flex flex-col shrink-0">
+    <div class="p-4 border-b font-bold text-lg" style="color:#165DFF">
+      <i class="fa fa-shield mr-2"></i>权限策略中心
+    </div>
+    <nav class="p-2 space-y-1">
+      <div class="menu-item active py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-list"><i class="fa fa-list-ul mr-2"></i>策略列表</div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-mount"><i class="fa fa-sitemap mr-2"></i>挂载视图</div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-proposal"><i class="fa fa-file-text-o mr-2"></i>文档策略提议工作台</div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-audit"><i class="fa fa-history mr-2"></i>审计日志</div>
+    </nav>
+    <div class="mt-auto p-4 text-xs text-slate-400 border-t">
+      <div class="font-medium text-slate-500 mb-1">资产挂载类型</div>
+      <div><span class="tag-model px-1.5 rounded">模型</span> 结构化元模型</div>
+      <div><span class="tag-dataset px-1.5 rounded">数据集</span> 细粒度表</div>
+      <div><span class="tag-field px-1.5 rounded">字段</span> 列权限</div>
+      <div><span class="tag-term px-1.5 rounded">术语</span> 语义对象</div>
+      <div><span class="tag-doc px-1.5 rounded">文档</span>非结构化RAG</div>
+      <div class="mt-2 pt-2 border-t text-slate-400">
+        术语：自动展开关联字段<br>
+        文档：仅控制RAG检索可见（切片为文档内部粒度）<br>
+        Agent仅生成提议，不可直接落正式策略
+      </div>
+    </div>
+  </aside>
+
+  <main class="flex-1 overflow-auto relative">
+    <!-- Page1 策略列表【扩展挂载类型、策略来源】 -->
+    <div id="page-list" class="page active p-6">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h2 class="text-xl font-semibold">策略列表</h2>
+        </div>
+        <div class="space-x-2">
+          <button class="bg-primary text-white px-3 py-1.5 rounded text-sm" onclick="newStrategy()"><i class="fa fa-plus mr-1"></i>新建策略</button>
+          <button class="border px-3 py-1.5 rounded text-sm" onclick="openBatchModal()">批量挂载</button>
+          <button class="border px-3 py-1.5 rounded text-sm" onclick="exportList()">导出</button>
+        </div>
+      </div>
+      <div class="bg-white p-3 rounded shadow mb-4 flex flex-wrap gap-3 items-center">
+        <input id="list-search" class="border rounded px-2 py-1.5 w-56 text-sm" placeholder="搜索策略名称 / ID" oninput="renderList()">
+        <select id="list-type" class="border rounded px-2 py-1.5 text-sm" onchange="renderList()">
+          <option>全部策略类型</option>
+          <option>动态行权限</option>
+          <option>字段列权限</option>
+          <option>模型准入</option>
+          <option>非结构化文档可见权限</option>
+        </select>
+        <select id="list-mounttype" class="border rounded px-2 py-1.5 text-sm" onchange="renderList()">
+          <option>全部挂载类型</option>
+          <option>元数据(模型/数据集/字段)</option>
+          <option>术语</option>
+          <option>文档</option>
+        </select>
+        <select id="list-source" class="border rounded px-2 py-1.5 text-sm" onchange="renderList()">
+          <option>全部来源</option>
+          <option>人工新建</option>
+          <option>Agent解析文档生成</option>
+        </select>
+        <select id="list-status" class="border rounded px-2 py-1.5 text-sm" onchange="renderList()">
+          <option>全部状态</option>
+          <option>启用</option>
+          <option>停用</option>
+        </select>
+        <span id="list-count" class="text-xs text-slate-400 ml-auto"></span>
+      </div>
+      <div class="bg-white rounded shadow overflow-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500">
+            <tr>
+              <th class="text-left p-3 border-b w-8"><input type="checkbox" id="list-all" onclick="toggleAllList(this.checked)"></th>
+              <th class="text-left p-3 border-b">策略ID</th>
+              <th class="text-left p-3 border-b">策略名称</th>
+              <th class="text-left p-3 border-b">类型</th>
+              <th class="text-left p-3 border-b">挂载类型</th>
+              <th class="text-left p-3 border-b">授权资产</th>
+              <th class="text-left p-3 border-b">来源</th>
+              <th class="text-left p-3 border-b">优先级</th>
+              <th class="text-left p-3 border-b">状态</th>
+              <th class="text-left p-3 border-b">操作</th>
+            </tr>
+          </thead>
+          <tbody id="list-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Page2 策略编排【扩展：挂载类型切换、术语展开预览、溯源面板、双仿真输出SQL+RAG】 -->
+    <div id="page-edit" class="page p-6">
+      <div class="flex justify-between items-center mb-4">
+        <div class="flex items-center gap-2">
+          <a onclick="switchPage('page-list')" class="text-primary cursor-pointer text-sm flex-shrink-0"><i class="fa fa-arrow-left"></i> 返回列表</a>
+          <h2 id="edit-title" class="text-xl font-semibold" style="flex:0 1 auto">策略编排</h2>
+          <span id="edit-dirty" class="badge-dirty hidden">● 未保存</span>
+        </div>
+        <div class="space-x-2">
+          <button class="border px-3 py-1.5 rounded text-sm" onclick="saveAsVersion()">版本另存</button>
+          <button class="border px-3 py-1.5 rounded text-sm" onclick="runSim()">预校验仿真</button>
+          <button class="bg-primary text-white px-3 py-1.5 rounded text-sm" onclick="saveStrategy()">保存并返回列表</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-12 gap-4">
+        <div class="col-span-7 space-y-4">
+          <!-- ①基础信息+挂载类型选择 -->
+          <div class="bg-white rounded shadow p-4">
+            <h3 class="font-semibold mb-3 text-sm">① 基础信息</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-400">策略名称</label>
+                <input id="f-name" class="border w-full rounded px-2 py-1.5 mt-1 text-sm" oninput="onFormChange()">
+              </div>
+              <div>
+                <label class="text-xs text-slate-400">优先级（1最高）</label>
+                <input id="f-priority" type="number" min="1" class="border w-full rounded px-2 py-1.5 mt-1 text-sm" oninput="onFormChange()">
+              </div>
+              <div>
+                <label class="text-xs text-slate-400">挂载类型</label>
+                <select id="f-mounttype" class="border w-full rounded px-2 py-1.5 mt-1 text-sm" onchange="onMountTypeChange()">
+                  <option value="metadata">元数据（模型/数据集/字段）</option>
+                  <option value="term">术语（自动展开关联字段）</option>
+                  <option value="document">文档（非结构化可见权限，可选整篇或指定切片）</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-400">归属域</label>
+                <select id="f-domain" class="border w-full rounded px-2 py-1.5 mt-1 text-sm" onchange="onFormChange()">
+                  <option>管控域</option><option>造价域</option><option>销售域</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <label class="text-xs text-slate-400">业务描述</label>
+                <textarea id="f-desc" class="border w-full rounded px-2 py-1.5 mt-1 text-sm" rows="2" oninput="onFormChange()"></textarea>
+              </div>
+            </div>
+<!-- 溯源信息面板，文档解析来源才展示 -->
+            <div id="proposal-source-wrap" class="mt-3 pt-3 border-t hidden">
+              <h4 class="text-xs font-semibold text-slate-500 mb-2">📎 溯源信息（来自文档策略提议）</h4>
+              <div class="text-xs bg-slate-50 p-2 rounded">
+                <div>提议ID：<span id="source-propid">-</span></div>
+                <div>来源文档Fqn：<span id="source-docfqn">-</span></div>
+                <div>原文片段：<div class="mt-1 text-slate-600" id="source-text"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ②资源挂载【根据挂载类型动态切换面板：元模型树 / 术语选择 / 文档选择】 -->
+          <div class="bg-white rounded shadow p-4">
+            <h3 class="font-semibold mb-3 text-sm">② 资源挂载对象</h3>
+            <div id="panel-mount-metadata">
+              <div class="text-xs text-slate-400 mb-2">挂载类型：元数据｜模型-数据集-字段树</div>
+              <div class="relative mb-2">
+                <input id="res-search" class="border rounded px-2 py-1.5 w-full text-sm" placeholder="搜索模型 / 数据集 / 字段名称" oninput="filterResourceTree(this.value)">
+                <span id="res-count" class="absolute right-2 text-xs text-slate-400" style="top:9px"></span>
+              </div>
+              <div id="f-resources" class="border rounded p-2 max-h-52 overflow-auto text-sm"></div>
+              <p class="text-xs text-slate-400 mt-1">▾点击三角收起展开；搜索仅过滤视图，不改变勾选</p>
+            </div>
+            <div id="panel-mount-term" class="hidden">
+              <div class="text-xs text-slate-400 mb-2">挂载类型：术语｜选择术语Fqn，系统自动展开关联字段，行权限作用到全部关联字段所在模型（对齐 Immuta 标签策略 / Purview 活动术语：术语只与结构化资产发生关系）</div>
+              <select id="sel-term-fqn" class="border w-full rounded px-2 py-1.5 text-sm mb-2" onchange="previewTermExpand()">
+                <option value="">--请选择术语--</option>
+                <option value="term.finance.cost">term.finance.cost｜项目成本</option>
+                <option value="term.human.salary">term.human.salary｜人员薪资</option>
+              </select>
+              <button class="text-primary text-sm" onclick="previewTermExpand()">🔍预览术语展开资产</button>
+              <div id="term-expand-preview" class="mt-2 border rounded p-2 max-h-48 overflow-auto text-xs bg-slate-50 hidden"></div>
+              <div class="mt-2 text-warn text-xs">⚠️约束：术语新增/删除关联字段<strong>不会自动刷新权限</strong>，需要人工复核确认重新分发，防止权限扩散泄露数据（对齐 Immuta tag hierarchy：更具体的标签策略优先）；文档可见权限请使用「文档」挂载类型单独配置</div>
+            </div>
+            <div id="panel-mount-doc" class="hidden">
+              <div class="text-xs text-slate-400 mb-2">挂载类型：文档｜仅生效【非结构化可见权限（RAG检索过滤）】，不可配置SQL行/列权限；切片（chunk）是文档内部粒度，非独立权限对象</div>
+              <select id="sel-doc-fqn" class="border w-full rounded px-2 py-1.5 text-sm mb-2">
+                <option value="">--选择文档（整篇或指定切片）--</option>
+                <option value="doc.biz.finance.rule">doc.biz.finance.rule｜财务管理制度文档（整篇）</option>
+                <option value="chunk.c001">doc.biz.finance.rule · 切片｜"财务人员只可以本部门财务数据"</option>
+              </select>
+              <div class="mt-2 text-warn text-xs">⚠️文档内自然语言描述<strong>不作为可执行规则</strong>，仅可作为溯源；可执行规则必须通过策略提议工作台人工审核生成。</div>
+              <div class="mt-2">
+                <label class="text-xs">非结构化访问动作</label>
+                <select id="doc-access-action" class="border w-full rounded px-2 py-1.5 mt-1 text-sm">
+                  <option value="allow">允许检索访问该文档（含全部切片）</option>
+                  <option value="deny">拒绝检索访问该文档（含全部切片）</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- ③规则配置【挂载类型=文档时，行权限、列权限面板置灰隐藏】 -->
+          <div class="bg-white rounded shadow p-4" id="panel-rule-sql">
+            <div class="flex justify-between items-start mb-3 gap-3">
+              <div class="min-w-0 flex-1">
+                <h3 class="font-semibold text-sm">③ 规则｜结构化行权限过滤条件</h3>
+                <p class="text-xs text-slate-400 mt-0.5">初始化自动注入默认行权限：组织ID = $orgId、租户ID = $tenantId</p>
+              </div>
+              <div class="text-sm flex-shrink-0 whitespace-nowrap">
+                <button id="mode-visual" class="text-primary" onclick="setMode('visual')">可视化表单</button>
+                <span class="text-slate-300 mx-2">|</span>
+                <button id="mode-advanced" class="text-slate-400" onclick="setMode('advanced')">高级表达式</button>
+              </div>
+            </div>
+            <div id="panel-visual">
+              <div id="f-conditions"></div>
+              <button class="text-primary text-sm" onclick="addCondition()"><i class="fa fa-plus"></i> 添加条件行</button>
+            </div>
+            <div id="panel-advanced" class="hidden">
+              <textarea id="f-expr" class="w-full border rounded p-2 h-24 font-mono text-xs text-slate-700" oninput="onFormChange()" placeholder="只写WHERE片段"></textarea>
+            </div>
+            <div class="mt-3 pt-3 border-t flex items-center gap-3 text-sm flex-wrap">
+              <label class="text-slate-500">字段列权限处理</label>
+              <select id="f-colaction" class="border rounded px-2 py-1 text-sm" onchange="onFormChange()">
+                <option>隐藏列</option><option>脱敏显示</option><option>禁止查询</option><option>不限制</option>
+              </select>
+            </div>
+          </div>
+          <!-- ④主体授权对象（沉底） -->
+          <div class="bg-white rounded shadow p-4">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="font-semibold text-sm">④ 主体｜授权对象（谁）</h3>
+              <div class="text-sm flex items-center gap-2">
+                <button id="subj-tab-org" class="px-2 py-1 border-b-2 border-primary text-primary" onclick="switchSubject('org')">按组织</button>
+                <button id="subj-tab-role" class="px-2 py-1 border-b-2 border-transparent text-slate-400" onclick="switchSubject('role')">按角色</button>
+              </div>
+            </div>
+            <div id="subj-pane-org">
+              <input id="org-search" class="border rounded px-2 py-1.5 w-full text-sm mb-2" placeholder="搜索组织名称、编码" oninput="filterOrgTree(this.value)">
+              <div id="org-tree" class="border rounded p-2 max-h-40 overflow-auto text-sm"></div>
+              <p class="text-xs text-slate-400 mt-1"><i class="fa fa-info-circle mr-1"></i>勾选组织后，该组织及下级组织所有成员自动纳入授权主体</p>
+            </div>
+            <div id="subj-pane-role" class="hidden">
+              <div class="flex items-center gap-2 mb-2">
+                <button id="rt-sys" class="border px-2 py-1 rounded text-xs text-slate-500" onclick="switchRoleType('sys')">系统角色</button>
+                <button id="rt-custom" class="bg-primary text-white border border-primary px-2 py-1 rounded text-xs" onclick="switchRoleType('custom')">自定义角色</button>
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <div class="col-span-5">
+                  <div class="text-xs text-slate-400 mb-1">角色组</div>
+                  <div id="role-group-tree" class="border rounded p-2 max-h-40 overflow-auto text-xs"></div>
+                </div>
+                <div class="col-span-7">
+                  <div class="text-xs text-slate-400 mb-1">角色列表</div>
+                  <div class="border rounded max-h-40 overflow-auto">
+                    <table class="w-full text-xs">
+                      <thead class="bg-slate-50 text-slate-500">
+                        <tr>
+                          <th class="p-2 text-left w-8"><input type="checkbox" onclick="toggleAllRoles(this.checked)"></th>
+                          <th class="p-2 text-left">名称</th>
+                          <th class="p-2 text-left">角色组</th>
+                        </tr>
+                      </thead>
+                      <tbody id="role-list"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t">
+              <div class="text-xs text-slate-400 mb-1">已选授权主体</div>
+              <div id="subj-summary" class="flex flex-wrap gap-1 text-xs"></div>
+            </div>
+            <div class="mt-3">
+              <label class="text-xs text-slate-400">排除名单（不受策略约束）</label>
+              <div class="relative mt-1">
+                <input id="f-exclude-input" class="border rounded px-2 py-1 text-xs w-full" placeholder="搜索用户 / 角色名称…" autocomplete="off"
+                       oninput="filterExcludePick(this.value)" onfocus="filterExcludePick(this.value)"
+                       onkeydown="excludeKeydown(event)" onblur="hideExcludePick()">
+                <div id="f-exclude-drop" class="absolute left-0 right-0 top-full mt-1 bg-white border rounded shadow-lg z-10 max-h-44 overflow-auto text-xs"></div>
+              </div>
+              <div id="f-exclude" class="border rounded p-2 mt-1 text-sm text-slate-500 bg-slate-50 flex flex-wrap gap-1"></div>
+            </div></div>
+          </div>
+
+        </div>
+
+        <!-- 右侧仿真面板【扩展：结构化SQL仿真 + RAG非结构化仿真两部分输出】 -->
+        <div class="col-span-5">
+          <div class="bg-white rounded shadow p-4 sticky top-4">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="font-semibold text-sm">预校验仿真面板</h3>
+              <span class="text-xs text-slate-400">随表单实时刷新</span>
+            </div>
+            <div class="mb-2">
+              <label class="text-xs text-slate-400">测试用户</label>
+              <select id="f-simuser" class="border w-full rounded px-2 py-1.5 mt-1 text-sm" onchange="onFormChange()"></select>
+            </div>
+            <div class="mb-3">
+              <label class="text-xs text-slate-400">选定仿真资产</label>
+              <input id="f-simasset" class="border w-full rounded px-2 py-1.5 mt-1 text-sm bg-slate-50" readonly>
+            </div>
+            <button class="bg-primary text-white w-full py-2 rounded text-sm mb-3" onclick="runSim()">运行仿真（记录审计）</button>
+            <div id="sim-result" class="hidden border-t pt-3 text-sm space-y-3">
+              <div id="f-simverdict" class="sim-box"></div>
+              <!-- PartA 结构化SQL仿真结果 -->
+              <div>
+                <div class="text-xs font-semibold text-slate-500">🔹结构化SQL执行结果</div>
+                <div class="text-xs text-slate-400 mb-1">生效策略清单</div>
+                <div id="f-simpolicies" class="bg-slate-50 rounded p-2 text-xs space-y-1"></div>
+                <div class="mt-1">
+                  <div class="text-xs text-slate-400 mb-1">合并WHERE条件</div>
+                  <code id="f-simwhere" class="bg-slate-100 px-2 py-1 rounded text-xs block whitespace-pre-wrap"></code>
+                </div>
+                <div class="mt-1">
+                  <div class="text-xs text-slate-400 mb-1">字段列权限</div>
+                  <div id="f-simcols" class="text-xs bg-slate-50 rounded p-2"></div>
+                </div>
+              </div>
+              <!-- PartB 非结构化RAG检索仿真结果 -->
+              <div>
+                <div class="text-xs font-semibold text-slate-500">🔹非结构化RAG检索过滤结果</div>
+                <div id="f-simrag" class="bg-slate-50 rounded p-2 text-xs"></div>
+              </div>
+              <div>
+                <div class="text-xs text-slate-400 mb-1">冲突告警</div>
+                <div id="f-simconflict" class="text-xs"></div>
+              </div>
+              <div>
+                <div class="text-xs text-slate-400 mb-1">影响链路</div>
+                <div id="f-simscope" class="text-xs"></div>
+              </div>
+              <button class="text-primary text-xs" onclick="openBadcaseModal()">仿真异常→新建权限类Badcase工单</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page3 挂载视图【增加tab：元模型视图｜术语视图｜文档视图】 -->
+    <div id="page-mount" class="page p-6">
+      <h2 class="text-xl font-semibold mb-4">模型挂载视图</h2>
+      <div class="flex gap-2 mb-4">
+        <button class="tab-btn active" data-mtab="meta" onclick="switchMountTab('meta')">元模型视图</button>
+        <button class="tab-btn" data-mtab="term" onclick="switchMountTab('term')">术语视图</button>
+        <button class="tab-btn" data-mtab="doc" onclick="switchMountTab('doc')">文档视图</button>
+      </div>
+      <div id="mtab-meta" class="tab-panel active">
+        <p class="text-sm text-slate-400 mb-3">模型是元模型唯一授权单位；数据集随模型自动可见，不可单独授权。</p>
+        <div class="grid grid-cols-12 gap-4">
+          <div class="col-span-4 bg-white rounded shadow p-4">
+            <h3 class="font-semibold mb-2 text-sm">语义资产树</h3>
+            <div id="mount-tree" class="max-h-96 overflow-auto text-sm"></div>
+          </div>
+          <div class="col-span-8 bg-white rounded shadow p-4">
+            <h3 id="mount-title" class="font-semibold mb-2 text-sm"></h3>
+            <table class="w-full text-sm">
+              <thead class="bg-slate-50 text-slate-500">
+                <tr>
+                  <th class="p-2 text-left">策略名称</th>
+                  <th class="p-2 text-left">类型</th>
+                  <th class="p-2 text-left">挂载类型</th>
+                  <th class="p-2 text-left">来源</th>
+                  <th class="p-2 text-left">优先级</th>
+                  <th class="p-2 text-left">操作</th>
+                </tr>
+              </thead>
+              <tbody id="mount-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div id="mtab-term" class="tab-panel">
+        <div class="bg-white rounded shadow p-4">
+          <h3 class="font-semibold mb-2 text-sm">术语维度挂载视图</h3>
+          <p class="text-xs text-slate-400 mb-3">展示挂载到术语的全部策略；可预览展开关联字段。</p>
+          <div id="term-mount-body"></div>
+        </div>
+      </div>
+      <div id="mtab-doc" class="tab-panel">
+        <div class="bg-white rounded shadow p-4">
+          <h3 class="font-semibold mb-2 text-sm">文档维度挂载视图</h3>
+          <p class="text-xs text-slate-400 mb-3">仅展示非结构化可见权限策略，控制 RAG 检索可见性（整篇文档或指定切片）。</p>
+          <div id="doc-mount-body"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page4 【新增】文档策略提议工作台 -->
+    <div id="page-proposal" class="page p-6">
+      <h2 class="text-xl font-semibold mb-4">文档策略提议工作台</h2>
+      <div class="bg-yellow-50 border border-yellow-200 p-3 rounded mb-4 text-sm">
+        <i class="fa fa-exclamation-triangle text-warn mr-1"></i>说明：该列表为Agent解析业务文档生成的<strong>策略提议草稿，并非正式生效策略</strong>；必须人工编辑、仿真校验、审批通过，才会写入权限策略中心正式策略。Agent禁止直接落库正式策略。
+      </div>
+      <div class="bg-white p-3 rounded shadow mb-4 flex flex-wrap gap-3 items-center">
+        <input class="border rounded px-2 py-1.5 w-48 text-sm" placeholder="搜索文档名称 / 提议ID">
+        <select class="border rounded px-2 py-1.5 text-sm">
+          <option>全部状态</option>
+          <option>草稿</option>
+          <option>待审批</option>
+          <option>已采纳(生成正式策略)</option>
+          <option>已驳回</option>
+        </select>
+      </div>
+      <div class="bg-white rounded shadow overflow-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500">
+            <tr>
+              <th class="p-3 text-left">提议Propid</th>
+              <th class="p-3 text-left">来源文档</th>
+              <th class="p-3 text-left">原文片段</th>
+              <th class="p-3 text-left">Agent识别挂载对象</th>
+              <th class="p-3 text-left">状态</th>
+              <th class="p-3 text-left">关联正式策略ID</th>
+              <th class="p-3 text-left">操作</th>
+            </tr>
+          </thead>
+          <tbody id="proposal-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Page5 审计日志【扩展挂载类型、来源、propid溯源】 -->
+    <div id="page-audit" class="page p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-semibold">审计日志</h2>
+        <span id="audit-count" class="text-xs text-slate-400"></span>
+      </div>
+      <div class="bg-white p-3 rounded shadow mb-4 flex flex-wrap gap-2 items-center">
+        <input id="a-op" class="border rounded px-2 py-1.5 w-40 text-sm" placeholder="操作人 / 类型" oninput="renderAudit()">
+        <input id="a-sid" class="border rounded px-2 py-1.5 w-40 text-sm" placeholder="策略ID" oninput="renderAudit()">
+        <input id="a-asset" class="border rounded px-2 py-1.5 w-40 text-sm" placeholder="语义资产" oninput="renderAudit()">
+        <input id="a-key" class="border rounded px-2 py-1.5 w-40 text-sm" placeholder="QueryID / BC ID / Propid" oninput="renderAudit()">
+      </div>
+      <div class="bg-white rounded shadow overflow-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500">
+            <tr>
+              <th class="p-3 text-left">时间</th>
+              <th class="p-3 text-left">操作人</th>
+              <th class="p-3 text-left">操作类型</th>
+              <th class="p-3 text-left">策略ID</th>
+              <th class="p-3 text-left">挂载类型</th>
+              <th class="p-3 text-left">绑定资产</th>
+              <th class="p-3 text-left">溯源Propid</th>
+              <th class="p-3 text-left">QueryID/BC ID</th>
+              <th class="p-3 text-left">操作</th>
+            </tr>
+          </thead>
+          <tbody id="audit-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 右侧抽屉：挂载详情 -->
+    <div id="drawer-mount" class="drawer fixed right-0 top-0 w-96 h-full bg-white shadow-2xl p-5 z-20 overflow-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="drawer-title" class="font-semibold">挂载关系清单</h3>
+        <i class="fa fa-times cursor-pointer text-slate-400" onclick="closeDrawer()"></i>
+      </div>
+      <div class="text-sm space-y-2">
+        <p class="text-slate-500">该策略授权的资产展开清单：</p>
+        <div id="drawer-body" class="border rounded p-3 space-y-2"></div>
+        <button class="bg-primary text-white px-3 py-1.5 rounded text-sm w-full" onclick="adjustMount()">调整挂载</button>
+      </div>
+    </div>
+
+    <!-- Modal Badcase工单【归因扩展：术语展开异常、文档可见权限异常】 -->
+    <div id="modal-badcase" class="modal fixed inset-0 items-center justify-center z-30">
+      <div class="bg-white w-[580px] rounded-lg p-5 shadow-xl">
+        <div class="flex justify-between mb-3">
+          <h3 class="font-semibold">新建权限类Badcase工单</h3>
+          <i class="fa fa-times cursor-pointer text-slate-400" onclick="closeBadcaseModal()"></i>
+        </div>
+        <div class="space-y-2 text-sm">
+          <div>归因类型：
+            <select class="border rounded px-2 py-1 text-sm">
+              <option>元数据权限配置错误</option>
+              <option>术语挂载策略展开异常</option>
+              <option>文档非结构化可见权限异常</option>
+            </select>
+          </div>
+          <div>关联策略ID：<span id="bc-sid" class="font-mono text-xs"></span></div>
+          <div>挂载类型：<span id="bc-mounttype"></span></div>
+          <div>关联资产：<span id="bc-asset" class="text-xs"></span></div>
+          <div>提问用户：<span id="bc-user" class="text-xs"></span></div>
+          <div>SQL生效条件：<code id="bc-where" class="bg-slate-100 px-1 rounded text-xs"></code></div>
+          <div>RAG过滤条件：<code id="bc-rag" class="bg-slate-100 px-1 rounded text-xs"></code></div>
+          <div>问题描述：<textarea id="bc-desc" class="w-full border rounded p-2 text-sm" rows="2"></textarea></div>
+        </div>
+        <div class="flex justify-end mt-4 space-x-2">
+          <button class="border px-3 py-1.5 rounded text-sm" onclick="closeBadcaseModal()">取消</button>
+          <button class="bg-primary text-white px-3 py-1.5 rounded text-sm" onclick="submitBadcase()">提交工单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 批量挂载 -->
+    <div id="modal-batch" class="modal fixed inset-0 items-center justify-center z-30">
+      <div class="bg-white w-[480px] rounded-lg p-5 shadow-xl">
+        <div class="flex justify-between mb-3">
+          <h3 class="font-semibold">批量调整挂载</h3>
+          <i class="fa fa-times cursor-pointer text-slate-400" onclick="closeBatchModal()"></i>
+        </div>
+        <p class="text-xs text-slate-400 mb-3">仅支持元数据模型批量挂载；术语、文档需要单条策略配置。</p>
+        <div class="space-y-2 text-sm">
+          <div><label class="text-xs text-slate-400">目标模型</label>
+            <select id="batch-model" class="border w-full rounded px-2 py-1.5 mt-1 text-sm"></select>
+          </div>
+        </div>
+        <div class="flex justify-end mt-4 space-x-2">
+          <button class="border px-3 py-1.5 rounded text-sm" onclick="closeBatchModal()">取消</button>
+          <button class="bg-primary text-white px-3 py-1.5 rounded text-sm" onclick="applyBatchMount()">确认挂载</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ==================================================================
+   权限策略中心·扩展版交互引擎
+   单一数据源：ASSETS/TERMS/DOCS/USERS/STRATEGIES/PROPOSALS/AUDIT
+   三类挂载：metadata(元数据) / term(术语) / document(文档)
+   提议闭环：Agent提议 → 编辑 → 仿真 → 采纳转正式策略
+   ================================================================== */
+const ASSETS = {
+  M01:{name:'管控类数据模型-问数',kind:'model',children:{
+    D01:{name:'主数据实收',kind:'dataset',fields:['所属一级部门id','所属一级部门name','项目编号','合同金额','组织ID','部门ID','租户ID']},
+    D02:{name:'合同主数据表',kind:'dataset',fields:['合同金额','合同状态','项目编号','组织ID','租户ID']},
+    D03:{name:'项目主数据',kind:'dataset',fields:['组织ID','项目编号','项目名称','部门ID','租户ID']}
+  }},
+  M02:{name:'销售部数据模型',kind:'model',children:{
+    D04:{name:'销售明细表',kind:'dataset',fields:['部门ID','组织ID','销售金额','合同金额','租户ID']}
+  }}
+};
+const TERMS = {
+  'term.finance.cost':{name:'项目成本',related_fields:['合同金额','项目编号','组织ID','租户ID']},
+  'term.human.salary':{name:'人员薪资',related_fields:['薪资金额','人员id','组织ID','租户ID']}
+};
+const DOCS = {
+  'doc.biz.finance.rule':{name:'财务管理制度文档'},
+  'doc.human.rule':{name:'人事管理制度文档'},
+  'chunk.c001':{name:'chunk.c001',sourceDoc:'doc.biz.finance.rule',text:'财务人员只可以本部门财务数据，只有财务总监可以看全部部门数据'},
+  'chunk.c002':{name:'chunk.c002',sourceDoc:'doc.human.rule',text:'薪酬数据仅人力资源部及本人可见'}
+};
+const USERS = [
+  { label:'张三（造价部）', org:'造价部', path:['广联达科技股份有限公司','造价部'], role:'普通查询用户', orgId:'ORG-ZJ-01', deptId:'BJ-CJ-001', tenantId:'TENANT-GXGK' },
+  { label:'李四（工程一部）', org:'测试部门', path:['广联达科技股份有限公司'], role:'普通查询用户', orgId:'ORG-GC-01', deptId:'GC-01', tenantId:'TENANT-GXGK' },
+  { label:'王外部（外部协作者）', org:'外部', path:[], role:'外部协作者', orgId:'ORG-EXT-01', deptId:'EXT-01', tenantId:'TENANT-PARTNER-A' },
+  { label:'赵销售（销售部）', org:'销售一部', path:['广联达科技股份有限公司','营销中心'], role:'普通查询用户', orgId:'ORG-XS-01', deptId:'XS-HD-01', tenantId:'TENANT-GXGK' },
+  { label:'李治理（数据治理员）', org:'数据中台部', path:['广联达科技股份有限公司','数据中台部'], role:'数据治理员', orgId:'ORG-ZJ-01', deptId:'BJ-CJ-001', tenantId:'TENANT-GXGK' }
+];
+const CTX_TOKENS = {
+  orgId:{field:'组织ID',token:'$orgId',label:'组织ID（orgid）',userKey:'orgId'},
+  tenantId:{field:'租户ID',token:'$tenantId',label:'租户ID（tenantid）',userKey:'tenantId'}
+};
+const ORG_TREE = [
+  {n:'广联达科技股份有限公司',open:true,c:[
+    {n:'数据中台部',open:true,c:[{n:'GDE应用开发'},{n:'数据分析平台'}]},
+    {n:'造价部',c:[]},
+    {n:'营销中心',open:true,c:[{n:'销售部',open:true,c:[{n:'销售一部'},{n:'销售二部'}]}]}
+  ]}
+];
+const ROLE_GROUP_TREE = [{n:'数据中台部',open:true,c:[{n:'大数据开发平台'},{n:'指标管理系统'}]}];
+const ROLE_LIST = {
+  sys:[['系统管理员','平台内置'],['数据治理员','平台内置'],['普通查询用户','平台内置'],['外部协作者','平台内置'],['财务总监','平台内置']],
+  custom:[['test111','大数据开发平台'],['zzzzz','门户查看']]
+};
+function S(id,name,o){
+  return Object.assign({
+    id:id,name:name,priority:3,status:'启用',version:'V1.0',domain:'管控域',
+    subject:{tab:'org',orgs:[],roles:[],roleType:'custom',exclude:[]},
+    mount:{model:'',fields:[]},mountType:'metadata',mountRefId:'',
+    sourceType:'manual',sourceRef:{propid:'',docFqn:'',sourceText:''},
+    docAccessAction:'allow',colAction:'隐藏列',action:'允许访问',mode:'visual',expr:'',
+    conds:[],type:'动态行权限',desc:'',simasset:''
+  },o);
+}
+let STRATEGIES = {
+  'STR-001':S('STR-001','本部门数据隔离',{
+    priority:3,version:'V1.2',mountType:'metadata',mount:{model:'M01',fields:[]},simasset:'D01',
+    subject:{tab:'org',orgs:['数据中台部'],roles:[],roleType:'custom',exclude:['李治理（数据治理员）']},
+    conds:[{field:'组织ID',op:'=',val:'$orgId',def:'orgId',on:true},{field:'租户ID',op:'=',val:'$tenantId',def:'tenantId',on:true}]
+  }),
+  'STR-002':S('STR-002','外部人员禁看合同金额',{
+    priority:1,type:'字段列权限',mountType:'metadata',mount:{model:'M01',fields:['合同金额']},simasset:'D02',
+    subject:{tab:'role',orgs:[],roles:['外部协作者'],roleType:'sys',exclude:[]}
+  }),
+  'STR-003':S('STR-003','术语-项目成本控制',{
+    priority:2,mountType:'term',mountRefId:'term.finance.cost',
+    sourceType:'agent_parse_doc',sourceRef:{propid:'PROP-001',docFqn:'doc.biz.finance.rule',sourceText:'财务人员只可以本部门财务数据，只有财务总监可以看全部部门数据'},
+    subject:{tab:'role',orgs:[],roles:['普通查询用户'],roleType:'sys',exclude:[]},
+    conds:[{field:'组织ID',op:'=',val:'$orgId',def:'orgId',on:true},{field:'租户ID',op:'=',val:'$tenantId',def:'tenantId',on:true}]
+  }),
+  'STR-004':S('STR-004','财务制度文档-仅本组织检索',{
+    priority:2,type:'非结构化文档可见权限',mountType:'document',mountRefId:'doc.biz.finance.rule',docAccessAction:'allow',
+    subject:{tab:'org',orgs:['广联达科技股份有限公司'],roles:[],roleType:'custom',exclude:['王外部（外部协作者）']}
+  })
+};
+let PROPOSALS = {
+  'PROP-001':{id:'PROP-001',doc:'财务管理制度文档',docFqn:'doc.biz.finance.rule',
+    text:'财务人员只可以本部门财务数据，只有财务总监可以看全部部门数据',
+    mountType:'term',mountRefId:'term.finance.cost',status:'待审批',linkedSid:''},
+  'PROP-002':{id:'PROP-002',doc:'人事管理制度文档',docFqn:'doc.human.rule',
+    text:'薪酬数据仅人力资源部及本人可见',
+    mountType:'document',mountRefId:'chunk.c002',status:'草稿',linkedSid:''}
+};
+let AUDIT = [
+  {time:'2026-11-16 10:22',actor:'李治理',op:'策略挂载',sid:'STR-001',mountType:'metadata',asset:'管控类数据模型-问数',propid:'-',key:'Q-827361'}
+];
+let SUBJ={tab:'org',orgs:[],roles:[],roleType:'custom',exclude:[]};
+let CUR={id:null,mode:'visual',mountType:'metadata',dirty:false};
+let SIM=null;
+let selectedAsset='D01',drawerId=null,seqQuery=827362,seqBC=130,seqProp=3;
+let RES_OPEN={};
+let MOUNT_TAB='meta';
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200);}
+function nowStr(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
+function modelOf(dsKey){for(const m in ASSETS){if(ASSETS[m].children[dsKey])return m;}return '';}
+function resolveAsset(key){
+  if(!key)return{model:'',ds:null,label:'（未选定资产）'};
+  if(ASSETS[key]&&ASSETS[key].kind==='model')return{model:key,ds:null,label:ASSETS[key].name};
+  const m=modelOf(key);
+  return m?{model:m,ds:key,label:ASSETS[m].name+' / '+ASSETS[m].children[key].name}:{model:'',ds:null,label:'（未选定资产）'};
+}
+function mountTypeLabel(t){return t==='term'?'术语':t==='document'?'文档':'元数据(模型/数据集/字段)';}
+function sourceLabel(s){return s==='agent_parse_doc'?'Agent解析文档生成':'人工新建';}
+function assetLabel(s){
+  if(s.mountType==='term')return '<span class="tag-term px-1 rounded">术语</span>'+esc(s.mountRefId)+(TERMS[s.mountRefId]?' '+esc(TERMS[s.mountRefId].name):'');
+  if(s.mountType==='document')return '<span class="tag-doc px-1 rounded">文档</span>'+esc(s.mountRefId);
+  const m=s.mount&&s.mount.model,A=m&&ASSETS[m];
+  if(!A)return '<span class="text-slate-400">未挂载</span>';
+  let h='<span class="tag-model px-1 rounded mr-1">模型</span>'+esc(A.name)
+    +'<br><span class="text-xs text-slate-400 ml-1">↳ 其下 '+Object.keys(A.children).length+' 个数据集随模型可见</span>';
+  if((s.mount.fields||[]).length)h+='<br><span class="tag-field px-1 rounded mr-1 ml-1">字段</span>'+esc(s.mount.fields.join('、'));
+  return h;
+}
+function logAudit(op,sid,mountType,asset,propid,key,actor){
+  AUDIT.unshift({time:nowStr(),actor:actor||'李治理',op:op,sid:sid||'-',mountType:mountType||'-',asset:asset||'-',propid:propid||'-',key:key||'-'});
+  renderAudit();
+}
+/* ---------- 字段/条件（元数据挂载专用） ---------- */
+function fieldOptions(mount){
+  const opts=[],seen={},A=mount&&mount.model&&ASSETS[mount.model];
+  if(!A)return opts;
+  Object.keys(A.children).forEach(d=>A.children[d].fields.forEach(f=>{if(!seen[f]){seen[f]=1;opts.push(f);}}));
+  return opts;
+}
+function termFieldOptions(fqn){
+  // 术语挂载：字段候选 = 术语关联字段 ∪ 全部模型中同名字段（保证默认行权限可注入）
+  const t=TERMS[fqn];if(!t)return [];
+  return t.related_fields.slice();
+}
+function condFields(){
+  const mt=$('f-mounttype')?$('f-mounttype').value:CUR.mountType;
+  if(mt==='term')return termFieldOptions($('sel-term-fqn').value);
+  if(mt==='document')return [];
+  return fieldOptions(readMount());
+}
+function cleanField(f){return String(f||'').replace(/（.*?）/g,'').trim();}
+function defaultConds(){
+  const fs=condFields(),out=[];
+  Object.keys(CTX_TOKENS).forEach(k=>{
+    const t=CTX_TOKENS[k];
+    if(fs.indexOf(t.field)>=0)out.push({field:t.field,op:'=',val:t.token,def:k,on:true});
+  });
+  return out;
+}
+function mergeConds(conds){
+  const fs=condFields(),map={};
+  (conds||[]).forEach(c=>{
+    const f=cleanField(c.field);
+    if(c.def&&CTX_TOKENS[c.def])map[c.def]=Object.assign({field:CTX_TOKENS[c.def].field,op:'=',val:CTX_TOKENS[c.def].token,on:true},c);
+    else if(f&&fs.indexOf(f)>=0)map[f]=c;
+  });
+  Object.keys(CTX_TOKENS).forEach(k=>{
+    if(!map[k]&&fs.indexOf(CTX_TOKENS[k].field)>=0)
+      map[k]=Object.assign({field:CTX_TOKENS[k].field,op:'=',val:CTX_TOKENS[k].token,def:k,on:true});
+  });
+  const order=['orgId','tenantId'];
+  return Object.keys(map).sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99)).map(k=>map[k]);
+}
+/* ---------- 页面切换 ---------- */
+function switchPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  $(id).classList.add('active');
+  document.querySelectorAll('.menu-item').forEach(m=>m.classList.toggle('active',m.dataset.target===id));
+}
+document.querySelectorAll('.menu-item').forEach(el=>el.onclick=()=>switchPage(el.dataset.target));
+/* ---------- 挂载视图三tab ---------- */
+function switchMountTab(tabId){
+  MOUNT_TAB=tabId;
+  document.querySelectorAll('[data-mtab]').forEach(b=>b.classList.toggle('active',b.dataset.mtab===tabId));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  $('mtab-'+tabId).classList.add('active');
+}
+/* ---------- 挂载类型切换 ---------- */
+function onMountTypeChange(){
+  const mt=$('f-mounttype').value;
+  CUR.mountType=mt;
+  $('panel-mount-metadata').classList.toggle('hidden',mt!=='metadata');
+  $('panel-mount-term').classList.toggle('hidden',mt!=='term');
+  $('panel-mount-doc').classList.toggle('hidden',mt!=='document');
+  $('panel-rule-sql').classList.toggle('hidden',mt==='document');
+  renderConditions(readConds());
+  onFormChange();
+}
+function previewTermExpand(){
+  const fqn=$('sel-term-fqn').value,t=TERMS[fqn],wrap=$('term-expand-preview');
+  if(!t){wrap.classList.add('hidden');onFormChange();return;}
+  let html='<div class="font-medium">🔹 展开关联字段：</div>';
+  t.related_fields.forEach(f=>{
+    const lands=[];
+    Object.keys(ASSETS).forEach(m=>{
+      Object.keys(ASSETS[m].children).forEach(d=>{
+        if(ASSETS[m].children[d].fields.indexOf(f)>=0)lands.push(ASSETS[m].name+'/'+ASSETS[m].children[d].name);
+      });
+    });
+    html+='<div class="pl-3">· <b>'+esc(f)+'</b>'+(lands.length?' <span class="text-slate-400">→ '+lands.map(esc).join('；')+'</span>':' <span class="text-warn">（未落在任何模型，术语策略不生效）</span>')+'</div>';
+  });
+  html+='<div class="mt-2 pt-2 border-t text-slate-400">术语变更不自动刷新权限；保存策略时按当前展开结果固化</div>';
+  wrap.innerHTML=html;wrap.classList.remove('hidden');
+  renderConditions(readConds());
+  onFormChange();
+}
+
+/* ---------- ③资源树（元数据） ---------- */
+function renderResources(mount){
+  RES_OPEN={};
+  Object.keys(ASSETS).forEach(m=>{
+    RES_OPEN[m]=(mount.model===m);
+    Object.keys(ASSETS[m].children).forEach(d=>RES_OPEN[d]=(mount.model===m));
+  });
+  if(!mount.model)RES_OPEN[Object.keys(ASSETS)[0]]=true;
+  if($('res-search')){$('res-search').value='';$('res-count').textContent='';}
+  let h='';
+  Object.keys(ASSETS).forEach(m=>{
+    const A=ASSETS[m],mc=mount.model===m;
+    h+='<div class="res-node" data-kind="model" data-id="'+m+'" data-name="'+esc(A.name)+'">'
+      +'<div class="res-row tree-node" style="padding-left:2px">'
+      +'<span class="res-toggle mr-1" onclick="toggleResNode(this)">▾</span>'
+      +'<label class="flex items-center cursor-pointer flex-1"><input type="checkbox" data-kind="model" data-id="'+m+'" '+(mc?'checked':'')+' onchange="onResourceChange(this)">'
+      +'<b>'+esc(A.name)+'</b> <span class="tag-model px-1.5 rounded ml-1">模型 · 授权入口</span></label></div><div class="res-children">';
+    Object.keys(A.children).forEach(d=>{
+      const D=A.children[d];
+      h+='<div class="res-node" data-kind="dataset" data-id="'+d+'" data-name="'+esc(D.name)+'">'
+        +'<div class="res-row tree-node" style="padding-left:18px">'
+        +'<span class="res-toggle mr-1" onclick="toggleResNode(this)">▾</span>'
+        +'<span class="flex-1 text-slate-500">'+esc(D.name)+' <span class="tag-dataset px-1.5 rounded ml-1">数据集</span>'
+        +'<span class="text-xs text-slate-400 ml-1">· 随模型可见（不可单独授权）</span></span></div><div class="res-children">';
+      D.fields.forEach(fd=>{
+        const fc=mc&&(mount.fields||[]).indexOf(fd)>=0;
+        h+='<div class="res-leaf res-row tree-node" data-kind="field" data-id="'+esc(fd)+'" data-name="'+esc(fd)+'" style="padding-left:40px">'
+          +'<span class="mr-1" style="width:13px;display:inline-block;flex-shrink:0"></span>'
+          +'<label class="flex items-center cursor-pointer flex-1 '+(fc?'text-primary font-medium':'')+'"><input type="checkbox" class="mr-1" data-kind="field" data-id="'+esc(fd)+'" data-dataset="'+d+'" data-model="'+m+'" '+(fc?'checked':'')+' onchange="onResourceChange(this)">'
+          +esc(fd)+' <span class="tag-field px-1.5 rounded ml-1">字段 · 列/行权限</span></label></div>';
+      });
+      h+='</div></div>';
+    });
+    h+='</div></div>';
+  });
+  $('f-resources').innerHTML=h;
+  restoreResState();
+}
+function restoreResState(){
+  const root=$('f-resources');
+  root.querySelectorAll('.res-node,.res-leaf').forEach(n=>{n.style.display='';n.classList.remove('res-hit');});
+  root.querySelectorAll('.res-children').forEach(c=>{
+    const p=c.parentElement,open=!!RES_OPEN[p.dataset.id];
+    c.classList.toggle('collapsed',!open);
+    setResIcon(p.querySelector(':scope > .res-row > .res-toggle'),open);
+  });
+}
+function setResIcon(ic,open){if(ic)ic.textContent=open?'▾':'▸';}
+function toggleResNode(icon){
+  const node=icon.closest('.res-node'),box=node.querySelector(':scope > .res-children');
+  if(!box)return;
+  const open=box.classList.toggle('collapsed')===false;
+  setResIcon(icon,open);RES_OPEN[node.dataset.id]=open;
+}
+function expandAllRes(on){
+  Object.keys(RES_OPEN).forEach(k=>RES_OPEN[k]=on);
+  restoreResState();
+  const kw=$('res-search')&&$('res-search').value.trim();
+  if(kw)filterResourceTree(kw);
+}
+function showResSubtree(node){
+  node.style.display='';node.classList.remove('res-hit');
+  const box=node.querySelector(':scope > .res-children');
+  if(box){
+    box.classList.remove('collapsed');
+    Array.from(box.children).forEach(c=>{if(c.matches('.res-node,.res-leaf'))showResSubtree(c);});
+    setResIcon(node.querySelector(':scope > .res-row > .res-toggle'),true);
+  }
+}
+function filterResNode(node,kw){
+  const box=node.querySelector(':scope > .res-children');
+  const self=(node.dataset.name||'').toLowerCase().indexOf(kw)>=0;
+  if(self){showResSubtree(node);node.classList.add('res-hit');return true;}
+  let childHit=false;
+  if(box)Array.from(box.children).forEach(c=>{if(c.matches('.res-node,.res-leaf')){if(filterResNode(c,kw))childHit=true;}});
+  if(!childHit){node.style.display='none';return false;}
+  node.style.display='';
+  if(box){box.classList.remove('collapsed');setResIcon(node.querySelector(':scope > .res-row > .res-toggle'),true);}
+  return true;
+}
+function filterResourceTree(raw){
+  const kw=(raw||'').trim().toLowerCase();
+  restoreResState();
+  if(!kw){$('res-count').textContent='';return;}
+  Array.from($('f-resources').children).forEach(n=>{if(n.matches('.res-node'))filterResNode(n,kw);});
+  const hits=$('f-resources').querySelectorAll('.res-hit').length;
+  $('res-count').textContent=hits?('命中 '+hits+' 个节点'):'无匹配';
+}
+function onResourceChange(el){
+  const kind=el.dataset.kind,id=el.dataset.id,on=el.checked,root=$('f-resources');
+  const cks=Array.from(root.querySelectorAll('input[data-kind]'));
+  if(kind==='model'){
+    if(on){cks.forEach(c=>{if(c.dataset.kind==='model'&&c.dataset.id!==id)c.checked=false;if(c.dataset.kind==='field'&&c.dataset.model!==id)c.checked=false;});}
+    else{cks.forEach(c=>{if(c.dataset.kind==='field'&&c.dataset.model===id)c.checked=false;});}
+  }else if(kind==='field'){
+    const m=el.dataset.model||modelOf(el.dataset.dataset);
+    if(on){
+      const mc=cks.find(c=>c.dataset.kind==='model'&&c.dataset.id===m);
+      if(mc)mc.checked=true;
+      cks.forEach(c=>{if(c.dataset.kind==='model'&&c.dataset.id!==m)c.checked=false;if(c.dataset.kind==='field'&&c.dataset.model!==m)c.checked=false;});
+    }
+    cks.forEach(c=>{if(c.dataset.kind==='field'&&c.dataset.model===m&&c.dataset.id===id)c.checked=on;});
+  }
+  renderConditions(readConds());
+  onFormChange();
+}
+function readMount(){
+  const m={model:'',fields:[]};
+  const mc=$('f-resources').querySelector('input[data-kind="model"]:checked');
+  if(mc)m.model=mc.dataset.id;
+  if(!m.model)return m;
+  $('f-resources').querySelectorAll('input[data-kind="field"]:checked').forEach(c=>{
+    if(c.dataset.model===m.model&&m.fields.indexOf(c.dataset.id)<0)m.fields.push(c.dataset.id);
+  });
+  return m;
+}
+/* ---------- ②主体 ---------- */
+function flatOrgNames(nodes,out){(nodes||[]).forEach(o=>{out.push(o.n);if(o.c)flatOrgNames(o.c,out);});return out;}
+function renderOrgTree(nodes,depth,checked,out){
+  (nodes||[]).forEach(o=>{
+    const has=o.c&&o.c.length,on=checked.indexOf(o.n)>=0;
+    out.push('<div class="org-node" data-name="'+esc(o.n)+'">'
+      +'<div class="org-row tree-node flex items-center" style="padding-left:'+(depth*16)+'px">'
+      +(has?'<i class="tree-toggle fa fa-caret-down mr-1 text-slate-400" onclick="toggleOrgNode(this)"></i>':'<i class="fa fa-folder-o mr-1 text-slate-300" style="width:10px"></i>')
+      +'<label class="flex items-center cursor-pointer flex-1"><input type="checkbox" class="mr-1" '+(on?'checked':'')
+      +' onchange="onSubjectChange(\'org\',\''+esc(o.n)+'\',this.checked)">'
+      +'<i class="fa fa-folder mr-1" style="color:#86909C"></i>'+esc(o.n)+'</label>'
+      +(on?'<span class="chip-org ml-1" style="font-size:10px">已授权</span>':'')+'</div>');
+    if(has){out.push('<div class="tree-children'+(o.open?'':' collapsed')+'">');renderOrgTree(o.c,depth+1,checked,out);out.push('</div>');}
+    out.push('</div>');
+  });
+}
+function renderOrgTreeTo(checked){const out=[];renderOrgTree(ORG_TREE,0,checked,out);$('org-tree').innerHTML=out.join('');}
+function toggleOrgNode(icon){
+  const box=icon.closest('.org-node').querySelector(':scope > .tree-children');
+  if(!box)return;box.classList.toggle('collapsed');
+  icon.classList.toggle('fa-caret-down');icon.classList.toggle('fa-caret-right');
+}
+function filterOrgTree(kw){
+  document.querySelectorAll('#org-tree .org-row').forEach(r=>{r.style.display=(!kw||r.textContent.indexOf(kw)>=0)?'':'none';});
+  if(kw)document.querySelectorAll('#org-tree .tree-children').forEach(b=>b.classList.remove('collapsed'));
+}
+function renderRoleGroupTree(nodes,depth,out){
+  (nodes||[]).forEach(g=>{
+    const has=g.c&&g.c.length;
+    out.push('<div class="tree-node" style="padding-left:'+(depth*12)+'px">'
+      +(has?'<i class="tree-toggle fa fa-caret-down mr-1 text-slate-400" onclick="toggleGroupNode(this)"></i>':'<i class="fa fa-folder-o mr-1 text-slate-300"></i>')
+      +'<i class="fa fa-folder mr-1" style="color:#86909C"></i>'
+      +'<span class="text-primary cursor-pointer" onclick="selectRoleGroup(\''+esc(g.n)+'\')">'+esc(g.n)+'</span></div>');
+    if(has){out.push('<div class="tree-children'+(g.open?'':' collapsed')+'">');renderRoleGroupTree(g.c,depth+1,out);out.push('</div>');}
+  });
+}
+function toggleGroupNode(icon){
+  const box=icon.parentElement.nextElementSibling;
+  if(!box||!box.classList.contains('tree-children'))return;
+  box.classList.toggle('collapsed');icon.classList.toggle('fa-caret-down');icon.classList.toggle('fa-caret-right');
+}
+function selectRoleGroup(name){
+  document.querySelectorAll('#role-list tr').forEach(tr=>{tr.style.display=(name==='数据中台部'||tr.dataset.group===name)?'':'none';});
+}
+function renderRoleList(type,checked){
+  $('role-list').innerHTML=ROLE_LIST[type].map(r=>'<tr class="role-row" data-group="'+esc(r[1])+'">'
+    +'<td class="p-2"><input type="checkbox" '+(checked.indexOf(r[0])>=0?'checked':'')
+    +' onchange="onSubjectChange(\'role\',\''+esc(r[0])+'\',this.checked)"></td>'
+    +'<td class="p-2 text-primary">'+esc(r[0])+'</td><td class="p-2 text-slate-500">'+esc(r[1])+'</td></tr>').join('');
+}
+function toggleAllRoles(on){
+  document.querySelectorAll('#role-list tr').forEach(tr=>{
+    if(tr.style.display==='none')return;
+    const c=tr.querySelector('input[type=checkbox]'),n=tr.children[1].textContent;
+    c.checked=on;const i=SUBJ.roles.indexOf(n);
+    if(on&&i<0)SUBJ.roles.push(n);if(!on&&i>=0)SUBJ.roles.splice(i,1);
+  });
+  renderSummary();onFormChange();
+}
+function onSubjectChange(kind,name,on){
+  const arr=kind==='org'?SUBJ.orgs:SUBJ.roles,i=arr.indexOf(name);
+  if(on&&i<0)arr.push(name);if(!on&&i>=0)arr.splice(i,1);
+  if(kind==='org')renderOrgTreeTo(SUBJ.orgs);
+  renderSummary();onFormChange();
+}
+function switchSubject(tab){
+  SUBJ.tab=tab;
+  $('subj-pane-org').classList.toggle('hidden',tab!=='org');
+  $('subj-pane-role').classList.toggle('hidden',tab!=='role');
+  $('subj-tab-org').className=tab==='org'?'px-2 py-1 border-b-2 border-primary text-primary':'px-2 py-1 border-b-2 border-transparent text-slate-400';
+  $('subj-tab-role').className=tab==='role'?'px-2 py-1 border-b-2 border-primary text-primary':'px-2 py-1 border-b-2 border-transparent text-slate-400';
+  onFormChange();
+}
+function switchSubjectSilent(tab){
+  $('subj-pane-org').classList.toggle('hidden',tab!=='org');
+  $('subj-pane-role').classList.toggle('hidden',tab!=='role');
+  $('subj-tab-org').className=tab==='org'?'px-2 py-1 border-b-2 border-primary text-primary':'px-2 py-1 border-b-2 border-transparent text-slate-400';
+  $('subj-tab-role').className=tab==='role'?'px-2 py-1 border-b-2 border-primary text-primary':'px-2 py-1 border-b-2 border-transparent text-slate-400';
+}
+function switchRoleType(t){
+  SUBJ.roleType=t;
+  $('rt-sys').className=t==='sys'?'bg-primary text-white border border-primary px-2 py-1 rounded text-xs':'border px-2 py-1 rounded text-xs text-slate-500';
+  $('rt-custom').className=t==='custom'?'bg-primary text-white border border-primary px-2 py-1 rounded text-xs':'border px-2 py-1 rounded text-xs text-slate-500';
+  renderRoleList(t,SUBJ.roles);
+}
+function renderSubject(sub){
+  SUBJ=Object.assign({tab:'org',orgs:[],roles:[],roleType:'custom',exclude:[]},clone(sub));
+  switchSubjectSilent(SUBJ.tab);
+  renderOrgTreeTo(SUBJ.orgs);
+  $('rt-sys').className=SUBJ.roleType==='sys'?'bg-primary text-white border border-primary px-2 py-1 rounded text-xs':'border px-2 py-1 rounded text-xs text-slate-500';
+  $('rt-custom').className=SUBJ.roleType==='custom'?'bg-primary text-white border border-primary px-2 py-1 rounded text-xs':'border px-2 py-1 rounded text-xs text-slate-500';
+  renderRoleList(SUBJ.roleType,SUBJ.roles);
+  renderSummary();renderExclude();
+}
+function renderSummary(){
+  let h='';
+  SUBJ.orgs.forEach(o=>h+='<span class="chip-org">'+esc(o)+' ×</span>');
+  SUBJ.roles.forEach(r=>h+='<span class="chip-role">'+esc(r)+' ×</span>');
+  $('subj-summary').innerHTML=h||'<span class="text-slate-400">未选择（将按全部用户生效）</span>';
+}
+/* ---------- 排除名单 ---------- */
+let EX_PICK=-1;
+function renderExclude(){
+  $('f-exclude').innerHTML=SUBJ.exclude.length?SUBJ.exclude.map(x=>
+    '<span class="chip-ex" data-name="'+esc(x)+'">'+esc(x)+'<i class="fa fa-times ex-del" onclick="removeExclude(\''+esc(x)+'\')"></i></span>').join('')
+    :'<span class="text-slate-400">无（默认不排除任何账号）</span>';
+}
+function filterExcludePick(kw){
+  const drop=$('f-exclude-drop');
+  kw=(kw||'').trim();
+  if(!kw){drop.innerHTML='';return;}
+  const pool=USERS.map(u=>u.label).concat(ROLE_LIST.sys.map(r=>r[0]));
+  const hits=pool.filter(p=>p.indexOf(kw)>=0&&SUBJ.exclude.indexOf(p)<0).slice(0,6);
+  EX_PICK=-1;
+  drop.innerHTML=hits.length?hits.map((p,i)=>'<div class="ex-opt px-2 py-1 cursor-pointer hover:bg-blue-50" data-name="'+esc(p)+'" onmousedown="pickExclude(this.dataset.name)">'+esc(p)+'</div>').join('')
+    :'<div class="px-2 py-1 text-slate-400">无匹配</div>';
+}
+function pickExclude(name){
+  if(SUBJ.exclude.indexOf(name)<0)SUBJ.exclude.push(name);
+  $('f-exclude-input').value='';$('f-exclude-drop').innerHTML='';
+  renderExclude();onFormChange();
+}
+function hideExcludePick(){setTimeout(()=>{const d=$('f-exclude-drop');if(d)d.innerHTML='';},150);}
+function excludeKeydown(e){
+  const opts=Array.from($('f-exclude-drop').querySelectorAll('.ex-opt'));
+  if(!opts.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    EX_PICK=e.key==='ArrowDown'?Math.min(EX_PICK+1,opts.length-1):Math.max(EX_PICK-1,0);
+    opts.forEach((o,i)=>o.classList.toggle('bg-blue-100',i===EX_PICK));
+  }else if(e.key==='Enter'&&EX_PICK>=0){e.preventDefault();pickExclude(opts[EX_PICK].dataset.name);}
+}
+function removeExclude(name){
+  const i=SUBJ.exclude.indexOf(name);if(i>=0)SUBJ.exclude.splice(i,1);
+  renderExclude();onFormChange();
+}
+/* ---------- ④条件行 ---------- */
+function conditionHTML(c,opts){
+  if(c.def){
+    const t=CTX_TOKENS[c.def],off=c.on===false;
+    return '<div class="condition-item flex items-center gap-2 text-sm flex-wrap'+(off?' opacity-50':'')+'" data-def="'+c.def+'">'
+      +'<span class="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-primary border border-blue-200 flex-shrink-0">默认行权限</span>'
+      +'<span class="font-medium">'+esc(t.label)+'</span><span class="text-slate-400 text-xs">=</span>'
+      +'<span class="font-mono text-xs px-1.5 py-0.5 bg-slate-100 rounded">'+esc(c.val||t.token)+'</span>'
+      +'<span class="text-xs text-slate-400">上下文注入 · 系统识别字段自动映射</span>'
+      +'<label class="ml-auto flex items-center gap-1 text-xs cursor-pointer flex-shrink-0"><input type="checkbox" '+(off?'':'checked')+' onchange="toggleDefaultCond(this)"> 启用</label></div>';
+  }
+  const fop=opts.length?opts:['请先选择挂载对象'];
+  const fs=fop.map(o=>'<option '+(o===c.field?'selected':'')+'>'+esc(o)+'</option>').join('');
+  const ops=['IN','=','LIKE','NOT IN','>','<'].map(o=>'<option '+(o===c.op?'selected':'')+'>'+o+'</option>').join('');
+  return '<div class="condition-item flex items-center gap-2 text-sm flex-wrap">'
+    +'<select class="cond-field border rounded px-2 py-1" onchange="onFormChange()">'+fs+'</select>'
+    +'<select class="cond-op border rounded px-2 py-1" onchange="onFormChange()">'+ops+'</select>'
+    +'<input class="cond-val border rounded px-2 py-1 w-52 font-mono text-xs" value="'+esc(c.val)+'" placeholder="{{user.属性}} / $orgId / 静态值" oninput="onFormChange()">'
+    +'<a class="text-danger cursor-pointer ml-auto text-xs flex-shrink-0" onclick="removeCondition(this)">删除</a></div>';
+}
+function renderConditions(conds){
+  const opts=condFields();
+  const mt=$('f-mounttype')?$('f-mounttype').value:CUR.mountType;
+  const list=mt==='document'?[]:mergeConds(conds);
+  $('f-conditions').innerHTML=list.map(c=>conditionHTML(c,opts)).join('');
+  if(mt==='document'){
+    $('f-conditions').innerHTML='<div class="text-xs text-slate-400 cond-hint">文档挂载不配置SQL行权限，仅控制RAG检索可见性</div>';
+    return;
+  }
+  if(!opts.length){$('f-conditions').insertAdjacentHTML('beforeend','<div class="text-xs text-warn cond-hint">请先在③资源挂载中选择对象（模型/术语），字段候选自动生成</div>');return;}
+  const missing=Object.keys(CTX_TOKENS).filter(k=>!list.some(c=>c.def===k));
+  if(missing.length)$('f-conditions').insertAdjacentHTML('beforeend','<div class="text-xs text-slate-400 cond-hint">未识别到 '+missing.map(k=>CTX_TOKENS[k].label).join('、')+' 字段，对应默认行权限未注入</div>');
+  if(!list.some(c=>!c.def))
+    $('f-conditions').insertAdjacentHTML('beforeend','<div class="text-xs text-slate-400 cond-hint cond-empty">暂无自定义行权限 · 默认行权限已生效，如需追加过滤点击「添加条件行」</div>');
+}
+function toggleDefaultCond(ck){
+  const row=ck.closest('.condition-item');
+  row.classList.toggle('opacity-50',!ck.checked);
+  onFormChange();
+}
+function addCondition(){
+  const opts=condFields();
+  const hint=$('f-conditions').querySelector('.cond-empty');if(hint)hint.remove();
+  $('f-conditions').insertAdjacentHTML('beforeend',conditionHTML({field:opts.length?opts[0]:'请先选择挂载对象',op:'IN',val:''},opts));
+  onFormChange();
+}
+function removeCondition(btn){
+  const box=btn.closest('.condition-item');
+  if(box&&box.dataset.def){toast('默认行权限由系统注入，不可删除；可关闭「启用」开关停用');return;}
+  if(box)box.remove();
+  const left=Array.from($('f-conditions').querySelectorAll('.condition-item')).filter(r=>!r.dataset.def);
+  if(!left.length&&!$('f-conditions').querySelector('.cond-empty')&&condFields().length)
+    $('f-conditions').insertAdjacentHTML('beforeend','<div class="text-xs text-slate-400 cond-hint cond-empty">暂无自定义行权限 · 默认行权限已生效，如需追加过滤点击「添加条件行」</div>');
+  onFormChange();
+}
+function readConds(){
+  return Array.from($('f-conditions').querySelectorAll('.condition-item')).map(r=>{
+    if(r.dataset.def){
+      const t=CTX_TOKENS[r.dataset.def],on=r.querySelector('input[type=checkbox]').checked;
+      return {field:t.field,op:'=',val:on?t.token:'('+t.token+' 停用)',def:r.dataset.def,on:on};
+    }
+    return {field:r.querySelector('.cond-field').value,op:r.querySelector('.cond-op').value,val:r.querySelector('.cond-val').value};
+  });
+}
+function setMode(m){
+  CUR.mode=m;
+  $('panel-visual').classList.toggle('hidden',m!=='visual');
+  $('panel-advanced').classList.toggle('hidden',m!=='advanced');
+  $('mode-visual').className=m==='visual'?'text-primary':'text-slate-400';
+  $('mode-advanced').className=m==='advanced'?'text-primary':'text-slate-400';
+  onFormChange();
+}
+function setModeSilent(m){
+  CUR.mode=m;
+  $('panel-visual').classList.toggle('hidden',m!=='visual');
+  $('panel-advanced').classList.toggle('hidden',m!=='advanced');
+  $('mode-visual').className=m==='visual'?'text-primary':'text-slate-400';
+  $('mode-advanced').className=m==='advanced'?'text-primary':'text-slate-400';
+}
+/* ---------- 表单读写 ---------- */
+function currentFormDraft(){
+  const mt=$('f-mounttype')?$('f-mounttype').value:CUR.mountType;
+  return {
+    mountType:mt,
+    mount:readMount(),
+    mountRefId:mt==='term'?$('sel-term-fqn').value:(mt==='document'?$('sel-doc-fqn').value:'')
+  };
+}
+function currentForm(){
+  const d=currentFormDraft();
+  const orig=CUR.id?STRATEGIES[CUR.id]:null;
+  return {
+    id:CUR.id,name:$('f-name').value.trim()||'未命名策略',
+    status:orig?orig.status:'启用',version:orig?orig.version:'V1.0',
+    priority:parseInt($('f-priority').value,10)||5,
+    desc:$('f-desc').value,domain:$('f-domain').value,
+    subject:{tab:SUBJ.tab,orgs:SUBJ.orgs.slice(),roles:SUBJ.roles.slice(),roleType:SUBJ.roleType,exclude:SUBJ.exclude.slice()},
+    mountType:d.mountType,mount:d.mount,mountRefId:d.mountRefId,
+    docAccessAction:$('doc-access-action')?$('doc-access-action').value:'allow',
+    colAction:$('f-colaction').value,action:'允许访问',
+    mode:CUR.mode,expr:$('f-expr').value,conds:readConds(),
+    simuser:$('f-simuser').value,simasset:$('f-simasset').value,
+    sourceType:CUR.sourceType||'manual',sourceRef:clone(CUR.sourceRef||{propid:'',docFqn:'',sourceText:''})
+  };
+}
+function deriveType(f){
+  if(f.mountType==='document')return '非结构化文档可见权限';
+  if(f.mountType==='term')return (f.mount.fields||[]).length||f.conds.some(c=>!c.def)?'术语挂载 / 动态行权限':'术语挂载';
+  if((f.mount.fields||[]).length)return '字段列权限 / 动态行权限';
+  return '动态行权限 / 模型准入';
+}
+function markDirty(){CUR.dirty=true;$('edit-dirty').classList.remove('hidden');}
+function clearDirty(){CUR.dirty=false;$('edit-dirty').classList.add('hidden');}
+function onFormChange(){
+  markDirty();
+  refreshSimAssetLabel();
+  computeSim();
+  $('sim-result').classList.remove('hidden');
+}
+function refreshSimAssetLabel(){
+  const d=currentFormDraft();
+  if(d.mountType==='metadata'){
+    const a=resolveAsset(simAssetKey(d.mount));
+    $('f-simasset').value=a.label;
+  }else if(d.mountType==='term'){
+    $('f-simasset').value=TERMS[d.mountRefId]?(d.mountRefId+'｜'+TERMS[d.mountRefId].name+'（展开关联字段）'):'（未选定术语）';
+  }else{
+    $('f-simasset').value=DOCS[d.mountRefId]?(d.mountRefId+'｜'+DOCS[d.mountRefId].name):'（未选定文档）';
+  }
+}
+function simAssetKey(mount){return CUR._simds&&modelOf(CUR._simds)?CUR._simds:(mount.model||'');}
+/* ---------- 载入/新建/保存 ---------- */
+function loadStrategy(id){
+  const s=STRATEGIES[id];if(!s){toast('策略 '+id+' 不存在');return;}
+  CUR={id:id,mode:s.mode||'visual',mountType:s.mountType||'metadata',dirty:false,
+       sourceType:s.sourceType||'manual',sourceRef:clone(s.sourceRef||{propid:'',docFqn:'',sourceText:''}),_simds:s.simasset&&modelOf(s.simasset)?s.simasset:''};
+  $('edit-title').textContent='策略编排 · '+id+' '+s.name;
+  $('f-name').value=s.name;$('f-priority').value=s.priority;$('f-desc').value=s.desc||'';
+  $('f-domain').value=s.domain||'管控域';
+  $('f-mounttype').value=s.mountType||'metadata';
+  $('panel-mount-metadata').classList.toggle('hidden',s.mountType!=='metadata');
+  $('panel-mount-term').classList.toggle('hidden',s.mountType!=='term');
+  $('panel-mount-doc').classList.toggle('hidden',s.mountType!=='document');
+  $('panel-rule-sql').classList.toggle('hidden',s.mountType==='document');
+  $('f-colaction').value=s.colAction||'隐藏列';$('f-expr').value=s.expr||'';
+  if(s.mountRefId&&s.mountType==='term'){$('sel-term-fqn').value=s.mountRefId;previewTermExpand();}
+  if(s.mountRefId&&s.mountType==='document')$('sel-doc-fqn').value=s.mountRefId;
+  if($('doc-access-action'))$('doc-access-action').value=s.docAccessAction||'allow';
+  renderSubject(s.subject||{});
+  renderResources(s.mount||{model:'',fields:[]});
+  renderConditions(s.conds||[]);
+  setModeSilent(s.mode||'visual');
+  renderSourcePanel(s);
+  refreshSimAssetLabel();
+  $('sim-result').classList.add('hidden');clearDirty();
+  switchPage('page-edit');
+}
+function renderSourcePanel(s){
+  const wrap=$('proposal-source-wrap');
+  if(s&&s.sourceType==='agent_parse_doc'&&(s.sourceRef||{}).propid){
+    wrap.classList.remove('hidden');
+    $('source-propid').textContent=s.sourceRef.propid;
+    $('source-docfqn').textContent=s.sourceRef.docFqn;
+    $('source-text').textContent=s.sourceRef.sourceText;
+  }else wrap.classList.add('hidden');
+}
+function newStrategy(){
+  CUR={id:null,mode:'visual',mountType:'metadata',dirty:false,sourceType:'manual',sourceRef:{propid:'',docFqn:'',sourceText:''},_simds:''};
+  $('edit-title').textContent='策略编排 · 新建策略（保存后进入列表）';
+  $('f-name').value='';$('f-priority').value='5';$('f-desc').value='';
+  $('f-domain').value='管控域';$('f-mounttype').value='metadata';
+  $('panel-mount-metadata').classList.remove('hidden');
+  $('panel-mount-term').classList.add('hidden');
+  $('panel-mount-doc').classList.add('hidden');
+  $('panel-rule-sql').classList.remove('hidden');
+  $('f-colaction').value='隐藏列';$('f-expr').value='';
+  $('sel-term-fqn').value='';$('sel-doc-fqn').value='';
+  $('term-expand-preview').classList.add('hidden');
+  if($('doc-access-action'))$('doc-access-action').value='allow';
+  renderSubject({tab:'org',orgs:[],roles:[],roleType:'custom',exclude:[]});
+  renderResources({model:'',fields:[]});
+  renderConditions([]);
+  setModeSilent('visual');
+  renderSourcePanel(null);
+  refreshSimAssetLabel();
+  $('sim-result').classList.add('hidden');clearDirty();
+  switchPage('page-edit');
+}
+function validateForm(f){
+  if(!f.name||f.name==='未命名策略'){toast('请填写策略名称');return false;}
+  if(f.mountType==='metadata'&&!f.mount.model){toast('请先在③资源挂载中勾选语义模型');return false;}
+  if(f.mountType==='term'&&!f.mountRefId){toast('请选择术语Fqn');return false;}
+  if(f.mountType==='document'&&!f.mountRefId){toast('请选择文档');return false;}
+  return true;
+}
+function saveStrategy(){
+  const f=currentForm();
+  if(!validateForm(f))return;
+  const isNew=!f.id||!STRATEGIES[f.id];
+  const id=isNew?nextId():f.id;
+  const obj=clone(f);obj.id=id;obj.type=deriveType(f);obj.status=CUR.status||'启用';obj.version=CUR.version||'V1.0';
+  STRATEGIES[id]=obj;CUR.id=id;clearDirty();
+  renderList();renderMount();renderProposal();
+  logAudit(isNew?'策略新建':'策略保存',id,obj.mountType,plain(assetLabel(obj)),(obj.sourceRef||{}).propid||'-',obj.version);
+  switchPage('page-list');
+  toast(id+' 已保存并返回列表（挂载视图与审计已同步）');
+}
+function saveAsVersion(){
+  const f=currentForm();
+  if(!validateForm(f))return;
+  const nid=nextId(),obj=clone(f);
+  obj.id=nid;obj.name=f.name+'（版本副本）';obj.version='V1.0';obj.status='启用';obj.type=deriveType(f);
+  STRATEGIES[nid]=obj;renderList();renderMount();
+  logAudit('版本另存',nid,obj.mountType,plain(assetLabel(obj)),(obj.sourceRef||{}).propid||'-',(CUR.id||'新建')+' → '+nid);
+  toast('已另存为 '+nid+'，原策略保持不变');
+}
+function plain(html){return String(html).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();}
+function nextId(){
+  let mx=0;Object.keys(STRATEGIES).forEach(k=>{mx=Math.max(mx,parseInt(k.replace('STR-',''),10)||0);});
+  return 'STR-'+String(mx+1).padStart(3,'0');
+}
+/* ---------- ①列表 ---------- */
+function granOf(s){return s.mountType;}
+function renderList(){
+  const kw=($('list-search').value||'').trim().toLowerCase();
+  const ty=$('list-type').value,gr=$('list-mounttype').value,so=$('list-source').value,st=$('list-status').value;
+  const ids=Object.keys(STRATEGIES).sort((a,b)=>a.localeCompare(b));
+  const rows=ids.filter(id=>{
+    const s=STRATEGIES[id];
+    if(kw&&(s.name+' '+id).toLowerCase().indexOf(kw)<0)return false;
+    if(ty!=='全部策略类型'&&(s.type+'').indexOf(ty)<0)return false;
+    if(gr!=='全部挂载类型'&&!mountTypeMatch(gr,s))return false;
+    if(so!=='全部来源'&&sourceLabel(s.sourceType)!==so)return false;
+    if(st!=='全部状态'&&s.status!==st)return false;
+    return true;
+  });
+  $('list-count').textContent='共 '+rows.length+' 条策略 / 全部 '+ids.length+' 条';
+  $('list-body').innerHTML=rows.length?rows.map(id=>{
+    const s=STRATEGIES[id];
+    const ops='<a class="text-primary cursor-pointer" onclick="loadStrategy(\''+id+'\')">编辑</a>'
+      +'<a class="'+(s.status==='启用'?'text-warn':'text-success')+' cursor-pointer" onclick="toggleStatus(\''+id+'\')">'+(s.status==='启用'?'停用':'启用')+'</a>'
+      +'<a class="text-danger cursor-pointer" onclick="deleteStrategy(\''+id+'\')">删除</a>';
+    return '<tr class="border-b hover:bg-slate-50">'
+      +'<td class="p-3"><input type="checkbox" class="list-ck" value="'+id+'"></td>'
+      +'<td class="p-3 font-mono text-xs">'+id+'</td>'
+      +'<td class="p-3 text-primary cursor-pointer font-medium" onclick="loadStrategy(\''+id+'\')">'+esc(s.name)+'</td>'
+      +'<td class="p-3">'+esc(s.type)+'</td>'
+      +'<td class="p-3 text-xs">'+mountTypeLabel(s.mountType)+'</td>'
+      +'<td class="p-3 text-xs leading-relaxed">'+assetLabel(s)+'</td>'
+      +'<td class="p-3 text-xs">'+(s.sourceType==='agent_parse_doc'?'<span class="text-warn">📎'+esc((s.sourceRef||{}).propid||'')+'</span>':'人工')+'</td>'
+      +'<td class="p-3">'+s.priority+'</td>'
+      +'<td class="p-3"><span class="'+(s.status==='启用'?'text-success':'text-slate-400')+'">'+s.status+'</span></td>'
+      +'<td class="p-3 space-x-2 text-xs">'+ops+'</td></tr>';
+  }).join(''):'<tr><td colspan="10" class="p-6 text-center text-slate-400">没有符合条件的策略</td></tr>';
+}
+function mountTypeMatch(gr,s){
+  if(gr==='全部挂载类型')return true;
+  if(gr==='术语')return s.mountType==='term';
+  if(gr==='文档')return s.mountType==='document';
+  return s.mountType==='metadata';
+}
+function toggleAllList(on){document.querySelectorAll('.list-ck').forEach(c=>c.checked=on);}
+function toggleStatus(id){
+  const s=STRATEGIES[id];s.status=s.status==='启用'?'停用':'启用';
+  renderList();renderMount();
+  logAudit(s.status==='启用'?'策略启用':'策略停用',id,s.mountType,plain(assetLabel(s)),'-','-');
+  toast(id+' 已'+s.status);
+}
+function deleteStrategy(id){
+  delete STRATEGIES[id];renderList();renderMount();
+  logAudit('策略删除',id,'-','-','-','-');toast(id+' 已删除');
+}
+function openBatchModal(){
+  $('batch-model').innerHTML=Object.keys(ASSETS).map(m=>'<option value="'+m+'">'+esc(ASSETS[m].name)+'</option>').join('');
+  $('modal-batch').classList.add('open');
+}
+function closeBatchModal(){$('modal-batch').classList.remove('open');}
+function applyBatchMount(){
+  const picked=Array.from(document.querySelectorAll('.list-ck:checked')).map(c=>c.value);
+  if(!picked.length){toast('请先在列表中勾选策略');return;}
+  const m=$('batch-model').value;
+  picked.forEach(id=>{
+    const s=STRATEGIES[id];
+    s.mountType='metadata';s.mount={model:m,fields:[]};s.mountRefId='';
+    s.conds=defaultCondsForModel(m);s.simasset=Object.keys(ASSETS[m].children)[0]||m;
+  });
+  closeBatchModal();renderList();renderMount();
+  logAudit('批量挂载',picked.join(','),'metadata',ASSETS[m].name,'-',picked.length+' 条');
+  toast('已为 '+picked.length+' 条策略授权 '+ASSETS[m].name);
+}
+function defaultCondsForModel(m){
+  const opts=fieldOptions({model:m}),out=[];
+  Object.keys(CTX_TOKENS).forEach(k=>{
+    if(opts.indexOf(CTX_TOKENS[k].field)>=0)out.push({field:CTX_TOKENS[k].field,op:'=',val:CTX_TOKENS[k].token,def:k,on:true});
+  });
+  return out;
+}
+function exportList(){
+  const head=['策略ID','策略名称','类型','挂载类型','挂载对象','来源','Propid','优先级','状态'];
+  const lines=[head.join(',')].concat(Object.keys(STRATEGIES).map(id=>{
+    const s=STRATEGIES[id];
+    const mo=s.mountType==='metadata'?(ASSETS[s.mount.model]?ASSETS[s.mount.model].name:''):s.mountRefId;
+    return [id,s.name,s.type,mountTypeLabel(s.mountType),mo,sourceLabel(s.sourceType),(s.sourceRef||{}).propid||'-',s.priority,s.status]
+      .map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',');
+  }));
+  try{
+    const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='权限策略清单.csv';a.click();URL.revokeObjectURL(a.href);
+    toast('已导出 '+Object.keys(STRATEGIES).length+' 条策略');
+  }catch(e){toast('当前环境不支持下载');}
+}
+/* ---------- 仿真：双通道 ---------- */
+function replaceUserTokens(s,user){
+  const map={'{{user.所属一级部门id}}':user.deptId,'{{user.部门ID}}':user.deptId,
+    '{{user.组织ID}}':user.orgId,'{{user.角色}}':user.role,'$orgId':user.orgId,'$tenantId':user.tenantId};
+  Object.keys(map).forEach(k=>{s=s.split(k).join("'"+map[k]+"'");});
+  return s.replace(/\{\{user\.(\w+)\}\}/g,(_,k)=>"'"+(user[k]||'未映射:'+k)+"'");
+}
+function resolveVal(v,user){
+  let s=replaceUserTokens(String(v||'').trim(),user);
+  if(!s)return "''";
+  if(!/^'.*'$/.test(s)&&!/^\d+$/.test(s))return "'"+s.replace(/'/g,'')+"'";
+  return s;
+}
+function subjectHit(sub,user){
+  if((sub.exclude||[]).some(x=>x===user.label||x===user.role))return false;
+  if(sub.tab==='role'){const rs=sub.roles||[];return !rs.length||rs.indexOf(user.role)>=0;}
+  const os=sub.orgs||[];
+  return !os.length||os.some(o=>o===user.org||user.path.indexOf(o)>=0);
+}
+function simUserHit(user){
+  // SQL 通道命中（元数据/术语挂载）：
+  //  - 元数据仿真：模型级命中 + 术语策略若其展开字段落在该模型也命中（行权限叠加）
+  //  - 术语仿真：同术语命中 + 展开字段落在的模型上的元数据策略也命中
+  const f=currentForm();
+  const all=clone(STRATEGIES);if(f.id)all[f.id]=f;
+  const d=currentFormDraft();
+  const rows=[];
+  // 计算当前仿真涉及的模型集合：元数据挂载=所选模型；术语挂载=展开字段命中的全部模型
+  const simModels=new Set();
+  if(d.mountType==='metadata'){const a=resolveAsset(simAssetKey(d.mount));if(a.model)simModels.add(a.model);}
+  else if(d.mountType==='term'){
+    const t=TERMS[d.mountRefId];
+    if(t)Object.keys(ASSETS).forEach(m=>{
+      const fo=fieldOptions({model:m});
+      if(t.related_fields.some(fd=>fo.indexOf(fd)>=0))simModels.add(m);
+    });
+  }
+  Object.keys(all).forEach(id=>{
+    const s=all[id];
+    if(s.status!=='启用')return;
+    if(s.mountType==='document')return;
+    if(!subjectHit(s.subject||{},user))return;
+    let hit=null;
+    if(s.mountType==='metadata'){
+      const m=s.mount&&s.mount.model;
+      if(m&&simModels.has(m))hit='模型级授权 · '+ASSETS[m].name;
+    }else if(s.mountType==='term'){
+      const t=TERMS[s.mountRefId];
+      if(d.mountType==='term'&&s.mountRefId===d.mountRefId)
+        hit='术语级授权 · '+s.mountRefId;
+      else if(t){
+        let landed=[];
+        simModels.forEach(m=>{
+          const fo=fieldOptions({model:m});
+          if(t.related_fields.some(fd=>fo.indexOf(fd)>=0))landed.push(ASSETS[m].name);
+        });
+        if(landed.length)hit='术语展开命中 · 关联字段落在 '+landed.join('、');
+      }
+    }
+    if(!hit)return;
+    rows.push({id:id,s:s,source:hit});
+  });
+  rows.sort((x,y)=>x.s.priority-y.s.priority);
+  return rows;
+}
+function simRag(user){
+  // RAG 通道：文档可见权限过滤（当前表单 + 全局启用文档策略）
+  const f=currentForm();
+  const all=clone(STRATEGIES);if(f.id)all[f.id]=f;
+  const d=currentFormDraft();
+  const docKey=d.mountType==='document'?d.mountRefId:'';
+  const lines=[];
+  const chunks=Object.keys(DOCS).filter(k=>DOCS[k].sourceDoc);
+  chunks.forEach(ck=>{
+    let visible=true,by='';
+    Object.keys(all).forEach(id=>{
+      const s=all[id];
+      if(s.status!=='启用')return;
+      if(s.mountType!=='document')return;
+      if(s.mountRefId!==ck&&s.mountRefId!==DOCS[ck].sourceDoc)return;
+      const hitSubj=subjectHit(s.subject||{},user);
+      if(!hitSubj)return;
+      if(s.docAccessAction==='deny'){visible=false;by=id+' 拒绝检索';}
+      else if(!by)by=id+' 允许检索（限'+('授权主体')+'内）';
+    });
+    lines.push({chunk:ck,visible:visible,by:by});
+  });
+  return {docKey:docKey,lines:lines};
+}
+function computeSim(){
+  const f=currentForm();
+  const user=USERS.find(u=>u.label===f.simuser)||USERS[0];
+  const d=currentFormDraft();
+  // PartA：结构化 SQL（metadata+term 才有）
+  let rows=[];
+  if(d.mountType!=='document')rows=simUserHit(user);
+  $('f-simpolicies').innerHTML=rows.length?rows.map(r=>
+    '<div>· '+esc(r.id)+' '+esc(r.s.name)+' <span class="text-success">(允许)</span> <span class="text-slate-400">· '+esc(r.source)+' · P'+r.s.priority+'</span></div>'
+  ).join(''):'<div class="text-slate-400">'+(d.mountType==='document'?'文档挂载无SQL行权限（仅RAG过滤）':'无命中策略（当前用户或资产未匹配任何启用策略）')+'</div>';
+  const parts=[];
+  rows.forEach(r=>{
+    const s=r.s;
+    if(s.mode==='advanced'){if((s.expr||'').trim())parts.push(replaceUserTokens(s.expr.trim(),user));return;}
+    (s.conds||[]).forEach(c=>{
+      const fld=cleanField(c.field);
+      if(!fld||fld==='请先选择挂载对象')return;
+      if(c.on===false)return;
+      parts.push(fld+' '+c.op+' '+resolveVal(c.val,user));
+    });
+  });
+  $('f-simwhere').textContent=parts.length?parts.join('\nAND '):'1 = 1  '+(d.mountType==='document'?'（文档挂载 · 不参与SQL过滤）':'（无条件 · 返回全量数据）');
+  const colLines=[];let hiddenCount=0;
+  rows.forEach(r=>{
+    const fs=(r.s.mount&&r.s.mount.fields)||[];if(!fs.length)return;
+    const act=r.s.colAction||'隐藏列';
+    const desc={'隐藏列':'已隐藏（SELECT 时剔除该列）','脱敏显示':'脱敏显示（仅返回掩码值）','禁止查询':'禁止查询','不限制':'可正常查询'}[act]||act;
+    if(act!=='不限制')hiddenCount+=fs.length;
+    colLines.push('<div>· '+esc(r.id)+'：'+esc(fs.join('、'))+' <span class="'+(act==='不限制'?'text-success':'text-danger')+'">'+desc+'</span></div>');
+  });
+  colLines.push('<div class="text-slate-400 mt-1">'+(hiddenCount?('已限制 '+hiddenCount+' 个字段'):'无列级限制')+'</div>');
+  $('f-simcols').innerHTML=colLines.join('');
+  // PartB：RAG 检索过滤
+  const rag=simRag(user);
+  const ragLines=rag.lines.map(l=>
+    '<div>· '+(DOCS[l.chunk]&&DOCS[l.chunk].sourceDoc?esc(DOCS[DOCS[l.chunk].sourceDoc].name)+' · 切片：':esc(l.chunk)+'（')+esc(DOCS[l.chunk].text.slice(0,16))+'…'
+    +(l.visible?' <span class="text-success">可见</span>':' <span class="text-danger">不可见</span>')
+    +(l.by?' <span class="text-slate-400">'+esc(l.by)+'</span>':' <span class="text-slate-400">（无策略约束 · 默认可见）</span>')+'</div>');
+  $('f-simrag').innerHTML=ragLines.join('')||'<div class="text-slate-400">无文档切片数据</div>';
+  // 冲突告警
+  const issues=[];
+  if(!f.name||f.name==='未命名策略')issues.push('策略名称未填写');
+  if(d.mountType==='metadata'&&!d.mount.model)issues.push('未挂载语义模型，策略保存后不会生效');
+  if(d.mountType==='term'&&!d.mountRefId)issues.push('未选择术语Fqn');
+  if(d.mountType==='document'&&!d.mountRefId)issues.push('未选择文档');
+  if(d.mountType!=='document'){
+    if(!(f.subject.orgs.length||f.subject.roles.length))issues.push('未选择授权主体，将按全部用户生效');
+    if(f.mode==='advanced'){
+      if(/\b(insert|update|delete|drop|alter|create|truncate|grant)\b/i.test(f.expr))issues.push('高级表达式含 DDL / DML 关键字，禁止提交');
+      if(!f.expr.trim())issues.push('高级表达式为空');
+    }else if(!f.conds.filter(c=>c.on!==false&&cleanField(c.field)&&cleanField(c.field)!=='请先选择挂载对象'&&!String(c.val||'').match(/停用/)).length){
+      const anyOff=f.conds.some(c=>c.on===false);
+      issues.push(anyOff?'默认行权限已全部停用且无自定义条件，将返回全量数据':'未配置任何行过滤条件，将返回全量数据');
+    }
+    if(!subjectHit(f.subject,user))issues.push('当前测试用户不在本策略授权主体内，策略不生效');
+  }else{
+    if(d.mountRefId&&$('doc-access-action').value==='deny')issues.push('动作=拒绝检索：该主体检索该文档（含切片）将无结果');
+  }
+  $('f-simconflict').innerHTML=issues.length?issues.map(x=>'<div class="text-warn">⚠ '+esc(x)+'</div>').join(''):'<span class="text-success">无冲突 · 校验通过</span>';
+  // 结论
+  let verdict,cls;
+  if(issues.length){verdict='存在 '+issues.length+' 项校验提示，请确认后再上线';cls='text-warn';}
+  else verdict='校验通过 · 可上线生效',cls='text-success';
+  $('f-simverdict').innerHTML='<b class="'+cls+'">'+esc(verdict)+'</b>'
+    +'<div class="text-slate-500 mt-1">测试用户：'+esc(user.label)+'｜命中策略：'+rows.length+' 条｜RAG过滤：'+rag.lines.filter(l=>!l.visible).length+' 个切片不可见</div>';
+  $('f-simscope').textContent='智能问数 · 自动报告 · 评测集 · Badcase 工作台'+(d.mountType==='document'?' · RAG检索':' · Datart 看板');
+  SIM={sid:f.id||'NEW',name:f.name,user:user.label,
+    asset:$('f-simasset').value,where:$('f-simwhere').textContent,
+    rag:'可见 '+rag.lines.filter(l=>l.visible).length+'/'+rag.lines.length,
+    mountType:d.mountType,issues:issues.slice(),policies:rows.map(r=>r.id)};
+  return SIM;
+}
+function runSim(){
+  computeSim();
+  $('sim-result').classList.remove('hidden');
+  const f=currentForm();
+  logAudit('预校验仿真',f.id||'新建',f.mountType,$('f-simasset').value,(f.sourceRef||{}).propid||'-','Q-'+(seqQuery++));
+  toast('仿真完成 · 双通道结果已重算（SQL+RAG），审计已记录');
+}
+/* ---------- 挂载视图三tab ---------- */
+function renderMountTree(){
+  let h='';
+  Object.keys(ASSETS).forEach(m=>{
+    const A=ASSETS[m];
+    h+='<div class="tree-node asset-node '+(selectedAsset===m?'sel':'')+'" onclick="selectAsset(\''+m+'\')">'+esc(A.name)+' <span class="tag-model px-1 rounded ml-1">模型</span></div>';
+    Object.keys(A.children).forEach(d=>{
+      h+='<div class="tree-node asset-node pl-5 '+(selectedAsset===d?'sel':'')+'" onclick="selectAsset(\''+d+'\')">'+esc(A.children[d].name)+' <span class="tag-dataset px-1 rounded ml-1">数据集</span></div>';
+    });
+  });
+  $('mount-tree').innerHTML=h;
+}
+function selectAsset(key){selectedAsset=key;renderMount();}
+function renderMount(){
+  renderMountTree();
+  renderTermMount();renderDocMount();
+  const a=resolveAsset(selectedAsset);
+  $('mount-title').textContent='【'+a.label+'】生效策略清单';
+  const rows=[];
+  Object.keys(STRATEGIES).forEach(id=>{
+    const s=STRATEGIES[id];if(s.status!=='启用')return;
+    let hit=null;
+    if(s.mountType==='metadata'&&s.mount.model===a.model)hit='模型级授权';
+    if(s.mountType==='term'){
+      const t=TERMS[s.mountRefId];
+      if(t&&a.model&&t.related_fields.some(fd=>fieldOptions({model:a.model}).indexOf(fd)>=0))hit='术语展开命中';
+    }
+    if(!hit)return;
+    rows.push({id:id,s:s,hit:hit});
+  });
+  rows.sort((x,y)=>x.s.priority-y.s.priority);
+  $('mount-body').innerHTML=rows.length?rows.map(r=>
+    '<tr class="border-b"><td class="p-2 font-medium">'+esc(r.s.name)+' <span class="font-mono text-xs text-slate-400">'+r.id+'</span></td>'
+    +'<td class="p-2">'+esc(r.s.type)+'</td>'
+    +'<td class="p-2 text-xs">'+mountTypeLabel(r.s.mountType)+'</td>'
+    +'<td class="p-2 text-xs">'+sourceLabel(r.s.sourceType)+'</td>'
+    +'<td class="p-2">'+r.s.priority+'</td>'
+    +'<td class="p-2 text-xs"><a class="text-primary cursor-pointer" onclick="loadStrategy(\''+r.id+'\')">查看策略</a></td></tr>'
+  ).join(''):'<tr><td colspan="6" class="p-6 text-center text-slate-400">该资产当前无生效策略</td></tr>';
+}
+function renderTermMount(){
+  const rows=Object.keys(STRATEGIES).filter(id=>STRATEGIES[id].mountType==='term');
+  $('term-mount-body').innerHTML=rows.length?('<table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr>'
+    +'<th class="p-2 text-left">术语</th><th class="p-2 text-left">策略</th><th class="p-2 text-left">展开字段</th><th class="p-2 text-left">来源</th><th class="p-2 text-left">操作</th></tr></thead><tbody>'
+    +rows.map(id=>{
+      const s=STRATEGIES[id],t=TERMS[s.mountRefId]||{related_fields:[]};
+      return '<tr class="border-b"><td class="p-2 font-mono text-xs">'+esc(s.mountRefId)+'</td>'
+        +'<td class="p-2">'+esc(s.name)+' <span class="font-mono text-xs text-slate-400">'+id+'</span></td>'
+        +'<td class="p-2 text-xs">'+t.related_fields.map(esc).join('、')+'</td>'
+        +'<td class="p-2 text-xs">'+sourceLabel(s.sourceType)+'</td>'
+        +'<td class="p-2 text-xs"><a class="text-primary cursor-pointer" onclick="loadStrategy(\''+id+'\')">查看策略</a></td></tr>';
+    }).join('')+'</tbody></table>'):'<div class="text-slate-400 text-sm p-4">暂无术语挂载策略</div>';
+}
+function renderDocMount(){
+  const rows=Object.keys(STRATEGIES).filter(id=>STRATEGIES[id].mountType==='document');
+  $('doc-mount-body').innerHTML=rows.length?('<table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr>'
+    +'<th class="p-2 text-left">文档</th><th class="p-2 text-left">策略</th><th class="p-2 text-left">访问动作</th><th class="p-2 text-left">授权主体</th><th class="p-2 text-left">操作</th></tr></thead><tbody>'
+    +rows.map(id=>{
+      const s=STRATEGIES[id];
+      const subj=(s.subject.orgs||[]).join('、')+(s.subject.roles||[]).join('、')||'全部用户';
+      return '<tr class="border-b"><td class="p-2 font-mono text-xs">'+esc(s.mountRefId)+'</td>'
+        +'<td class="p-2">'+esc(s.name)+' <span class="font-mono text-xs text-slate-400">'+id+'</span></td>'
+        +'<td class="p-2 text-xs '+(s.docAccessAction==='deny'?'text-danger':'text-success')+'">'+(s.docAccessAction==='deny'?'拒绝检索':'允许检索')+'</td>'
+        +'<td class="p-2 text-xs">'+esc(subj)+'</td>'
+        +'<td class="p-2 text-xs"><a class="text-primary cursor-pointer" onclick="loadStrategy(\''+id+'\')">查看策略</a></td></tr>';
+    }).join('')+'</tbody></table>'):'<div class="text-slate-400 text-sm p-4">暂无文档挂载策略</div>';
+}
+/* ---------- 审计 ---------- */
+function renderAudit(){
+  const vals=['a-op','a-sid','a-asset','a-key'].map(id=>($(id).value||'').trim().toLowerCase());
+  const rows=AUDIT.filter(r=>
+    (!vals[0]||(r.actor+' '+r.op).toLowerCase().indexOf(vals[0])>=0)
+    &&(!vals[1]||r.sid.toLowerCase().indexOf(vals[1])>=0)
+    &&(!vals[2]||r.asset.toLowerCase().indexOf(vals[2])>=0)
+    &&(!vals[3]||(r.key+' '+r.propid).toLowerCase().indexOf(vals[3])>=0));
+  $('audit-count').textContent='共 '+rows.length+' 条 / 全部 '+AUDIT.length+' 条';
+  $('audit-body').innerHTML=rows.length?rows.map(r=>
+    '<tr class="border-b"><td class="p-3 text-xs">'+esc(r.time)+'</td><td class="p-3">'+esc(r.actor)+'</td>'
+    +'<td class="p-3">'+esc(r.op)+'</td><td class="p-3 font-mono text-xs">'+esc(r.sid)+'</td>'
+    +'<td class="p-3 text-xs">'+mountTypeLabel2(r.mountType)+'</td>'
+    +'<td class="p-3 text-xs">'+esc(r.asset)+'</td><td class="p-3 font-mono text-xs">'+esc(r.propid)+'</td>'
+    +'<td class="p-3 font-mono text-xs">'+esc(r.key)+'</td>'
+    +'<td class="p-3 text-xs"><a class="text-primary cursor-pointer" onclick="openBadcaseModal()">跳转 Badcase</a></td></tr>'
+  ).join(''):'<tr><td colspan="9" class="p-6 text-center text-slate-400">没有符合条件的记录</td></tr>';
+}
+function mountTypeLabel2(t){return t==='term'?'术语':t==='document'?'文档':t==='metadata'?'元数据':t||'-';}
+/* ---------- 提议工作台 ---------- */
+function renderProposal(){
+  $('proposal-body').innerHTML=Object.keys(PROPOSALS).map(pid=>{
+    const p=PROPOSALS[pid];
+    const statusCls=p.status==='待审批'?'text-warn':p.status.indexOf('已采纳')>=0?'text-success':p.status==='已驳回'?'text-danger':'text-slate-400';
+    const canOp=p.status==='草稿'||p.status==='待审批';
+    const ops=canOp?('<a class="text-primary cursor-pointer" onclick="editProposal(\''+pid+'\')">编辑提议</a>'
+      +'<a class="text-primary cursor-pointer" onclick="simProposal(\''+pid+'\')">仿真校验</a>'
+      +'<a class="text-success cursor-pointer" onclick="adoptProposal(\''+pid+'\')">采纳送审</a>'
+      +'<a class="text-danger cursor-pointer" onclick="rejectProposal(\''+pid+'\')">驳回</a>')
+      :'<span class="text-slate-400">'+(p.status.indexOf('已采纳')>=0?'<a class="text-primary cursor-pointer" onclick="loadStrategy(\''+p.linkedSid+'\')">查看正式策略 '+p.linkedSid+'</a>':'已终态')+'</span>';
+    return '<tr class="border-b">'
+      +'<td class="p-3 font-mono text-xs">'+pid+'</td>'
+      +'<td class="p-3 text-xs">'+esc(p.doc)+'</td>'
+      +'<td class="p-3 max-w-xs text-xs">'+esc(p.text)+'</td>'
+      +'<td class="p-3 text-xs">'+(p.mountType==='term'?'术语 '+p.mountRefId:p.mountType==='document'?'文档 '+p.mountRefId:'元数据')+'</td>'
+      +'<td class="p-3 '+statusCls+'">'+esc(p.status)+(p.linkedSid?' → '+p.linkedSid:'')+'</td>'
+      +'<td class="p-3 font-mono text-xs">'+(p.linkedSid||'-')+'</td>'
+      +'<td class="p-3 space-x-2 text-xs">'+ops+'</td></tr>';
+  }).join('');
+}
+function editProposal(pid){
+  const p=PROPOSALS[pid];if(!p)return;
+  newStrategy();
+  CUR.sourceType='agent_parse_doc';
+  CUR.sourceRef={propid:pid,docFqn:p.docFqn,sourceText:p.text};
+  $('f-name').value='【'+pid+'】'+(TERMS[p.mountRefId]?TERMS[p.mountRefId].name+'权限策略':DOCS[p.mountRefId]?DOCS[p.mountRefId].name+'可见策略':'文档策略');
+  $('f-desc').value='来源：'+p.doc+'｜原文：'+p.text;
+  $('f-mounttype').value=p.mountType;
+  onMountTypeChange();
+  if(p.mountType==='term'){$('sel-term-fqn').value=p.mountRefId;previewTermExpand();}
+  if(p.mountType==='document'){$('sel-doc-fqn').value=p.mountRefId;}
+  renderSourcePanel({sourceType:'agent_parse_doc',sourceRef:CUR.sourceRef});
+  toast(pid+' 已载入编排页，请人工编辑后仿真校验');
+}
+function simProposal(pid){
+  const p=PROPOSALS[pid];if(!p)return;
+  editProposal(pid);
+  computeSim();
+  $('sim-result').classList.remove('hidden');
+  logAudit('提议仿真校验',pid,p.mountType,p.mountRefId,pid,'Q-'+(seqQuery++));
+  toast(pid+' 仿真完成 · 双通道结果见右侧面板');
+}
+function adoptProposal(pid){
+  const p=PROPOSALS[pid];if(!p)return;
+  if(p.status==='已驳回'){toast('已驳回的提议不可采纳');return;}
+  editProposal(pid);
+  var doAdopt=function(){
+    const f=currentForm();
+    if(!validateForm(f))return;
+    const id=nextId();
+    const obj=clone(f);obj.id=id;obj.type=deriveType(f);obj.status='启用';obj.version='V1.0';
+    STRATEGIES[id]=obj;
+    p.status='已采纳(生成正式策略)';p.linkedSid=id;
+    renderList();renderMount();renderProposal();
+    logAudit('提议采纳→生成正式策略',id,obj.mountType,plain(assetLabel(obj)),pid,pid+' → '+id);
+    switchPage('page-list');
+    toast('提议 '+pid+' 已采纳，生成正式策略 '+id+' 并写入列表');
+  };
+  doAdopt();
+}
+function rejectProposal(pid){
+  const p=PROPOSALS[pid];if(!p)return;
+  p.status='已驳回';
+  renderProposal();
+  logAudit('提议驳回',pid,p.mountType,p.doc,'-','-');
+  toast('提议 '+pid+' 已驳回（Agent提议不落库）');
+}
+/* ---------- 抽屉/浮层 ---------- */
+function openDrawer(id){
+  drawerId=id||CUR.id;if(!drawerId)return;
+  const s=STRATEGIES[drawerId];
+  $('drawer-title').textContent='挂载关系清单 · '+drawerId;
+  let h='';
+  if(!s)h='<div class="text-slate-400">该策略尚未保存</div>';
+  else if(s.mountType==='term'){
+    const t=TERMS[s.mountRefId]||{related_fields:[]};
+    h='<div class="text-success">✓ 术语 '+esc(s.mountRefId)+'</div>'
+      +'<div class="pl-3 text-slate-500">关联字段：'+t.related_fields.map(esc).join('、')+'</div>'
+      +'<div class="text-xs text-slate-400 pt-2 border-t">术语变更不自动刷新权限；文档可见性请用「文档」挂载类型</div>';
+  }else if(s.mountType==='document'){
+    h='<div class="text-success">✓ '+(DOCS[s.mountRefId]?esc(DOCS[s.mountRefId].name):esc(s.mountRefId))+'</div>'
+      +'<div class="text-xs">动作：'+(s.docAccessAction==='deny'?'<span class="text-danger">拒绝检索</span>':'<span class="text-success">允许检索</span>')+'</div>'
+      +'<div class="text-xs text-slate-400">仅控制RAG可见性，无SQL行/列权限</div>';
+  }else{
+    const m=s.mount&&s.mount.model,A=m&&ASSETS[m];
+    if(!A)h='<div class="text-slate-400">尚未挂载任何资产</div>';
+    else{
+      h='<div class="text-success">✓ '+esc(A.name)+'（模型 · 唯一授权入口)</div>';
+      Object.keys(A.children).forEach(d=>{h+='<div class="pl-5 text-slate-500">· '+esc(A.children[d].name)+'（数据集 · 随模型可见)</div>';});
+      if((s.mount.fields||[]).length)h+='<div class="pt-2 border-t text-xs">列权限字段：'+esc(s.mount.fields.join('、'))+' · '+esc(s.colAction)+'</div>';
+      const dflt=(s.conds||[]).filter(c=>c.def&&c.on!==false).map(c=>c.field+' = '+c.val);
+      if(dflt.length)h+='<div class="text-xs"><span class="text-primary">默认行权限</span>：'+dflt.map(esc).join('、')+'</div>';
+      const usr=(s.conds||[]).filter(c=>!c.def).map(c=>c.field);
+      if(usr.length)h+='<div class="text-xs">自定义行权限字段：'+usr.map(esc).join('、')+'</div>';
+    }
+  }
+  $('drawer-body').innerHTML=h;
+  $('drawer-mount').classList.add('open');
+}
+function closeDrawer(){$('drawer-mount').classList.remove('open');}
+function adjustMount(){const id=drawerId;closeDrawer();loadStrategy(id||Object.keys(STRATEGIES)[0]);}
+function openBadcaseModal(){
+  computeSim();
+  const f=currentForm();
+  $('bc-sid').textContent=(f.id||'新建')+' '+(f.name||'');
+  $('bc-mounttype').textContent=mountTypeLabel(f.mountType);
+  $('bc-asset').textContent=$('f-simasset').value;
+  $('bc-user').textContent=f.simuser;
+  $('bc-where').textContent=SIM?SIM.where.slice(0,80):'';
+  $('bc-rag').textContent=SIM?SIM.rag:'';
+  $('bc-desc').value=SIM&&SIM.issues.length?('仿真提示：'+SIM.issues[0]):'';
+  $('modal-badcase').classList.add('open');
+}
+function closeBadcaseModal(){$('modal-badcase').classList.remove('open');}
+function submitBadcase(){
+  const desc=$('bc-desc').value.trim();
+  if(!desc){toast('请填写问题描述');return;}
+  const bc='BC-'+new Date().getFullYear()+'-'+String(seqBC++).padStart(4,'0');
+  const f=currentForm();
+  logAudit('Badcase 工单提交',f.id||'新建',f.mountType,$('f-simasset').value,(f.sourceRef||{}).propid||'-',bc);
+  closeBadcaseModal();toast('工单 '+bc+' 已提交并写入审计日志');
+}
+/* ---------- 初始化 ---------- */
+document.addEventListener('DOMContentLoaded',function(){
+  $('f-simuser').innerHTML=USERS.map(u=>'<option>'+esc(u.label)+'</option>').join('');
+  $('f-simuser').value=USERS[0].label;
+  renderList();renderMount();renderAudit();renderProposal();
+  renderResources({model:'',fields:[]});
+  renderConditions([]);
+  renderSubject(STRATEGIES['STR-001'].subject);
+  switchMountTab('meta');
+  switchPage('page-list');
+});
+
+
+
+</script>
+</body>
+</html>

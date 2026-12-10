@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>发布设置</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-width: 811px;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px;
+      background: #e8eaf0;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      font-size: 12px;
+      color: #1f2d3d;
+    }
+
+    .dialog {
+      width: 763px;
+      background: #fff;
+      box-shadow: 0 6px 24px rgba(31, 45, 61, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ========== 顶部标题栏 ========== */
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid #ebeef2;
+    }
+
+    .dialog-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1f2d3d;
+    }
+
+    .dialog-close {
+      border: 0;
+      background: transparent;
+      padding: 4px;
+      line-height: 1;
+      font-size: 16px;
+      color: #9099a6;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .dialog-close:hover {
+      color: #4e5969;
+    }
+
+    /* ========== 主体 ========== */
+    .dialog-body {
+      padding: 10px 16px 2px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1f2d3d;
+      margin: 0 0 8px;
+    }
+
+    .section-title::before {
+      content: "";
+      width: 3px;
+      height: 12px;
+      background: #3b82f6;
+      border-radius: 1px;
+    }
+
+    /* 发布终端条 */
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #f7f8fa;
+      padding: 8px 14px;
+      margin-bottom: 12px;
+    }
+
+    .terminal-label {
+      color: #4e5969;
+      flex-shrink: 0;
+    }
+
+    .terminal-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border: 1px solid #7eb1f7;
+      background: #fff;
+      color: #2b7de1;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .check-icon {
+      color: #34a853;
+      font-size: 13px;
+      font-weight: 700;
+      font-style: normal;
+      line-height: 1;
+    }
+
+    /* 发布门户浅蓝面板 */
+    .portal-panel {
+      background: #eaf3fd;
+      padding: 10px 14px 6px;
+    }
+
+    .portal-tip {
+      color: #2b7de1;
+      margin: 0 0 10px;
+    }
+
+    .portal-tip .link {
+      color: #1b5fbd;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .portal-tip strong {
+      color: #1b5fbd;
+    }
+
+    .form-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .form-label {
+      width: 70px;
+      text-align: right;
+      padding-right: 10px;
+      color: #4e5969;
+      flex-shrink: 0;
+    }
+
+    .form-input {
+      width: 225px;
+      flex: none;
+      height: 26px;
+      padding: 0 10px;
+      border: 1px solid #c9d3de;
+      border-radius: 2px;
+      background: #fff;
+      color: #1f2d3d;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .form-input:focus {
+      border-color: #3b82f6;
+    }
+
+    .form-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' stroke='%237a8699' stroke-width='1.2' fill='none'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      padding-right: 24px;
+      cursor: pointer;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      margin-left: auto;
+      width: 52px;
+      height: 26px;
+      border: 1px solid #c9d3de;
+      background: #fff;
+      color: #4e5969;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      color: #2b7de1;
+      border-color: #7eb1f7;
+    }
+
+    .paste-tip {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 0 0 8px;
+      color: #e8871a;
+    }
+
+    .paste-tip .bulb {
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+
+    .paste-tip .dark {
+      color: #1f2d3d;
+    }
+
+    /* ========== 内嵌门户示意图 ========== */
+    .portal-mock {
+      border: 1px solid #dde5ee;
+      background: #fbfcfe;
+    }
+
+    .mock-topbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 6px 12px;
+      color: #4e5969;
+    }
+
+    .mock-breadcrumb .sep {
+      margin: 0 6px;
+      color: #a8b3c0;
+    }
+
+    .mock-crumb-btn {
+      border: 0;
+      background: #2b7de1;
+      color: #fff;
+      font-size: 12px;
+      font-family: inherit;
+      padding: 5px 14px;
+      cursor: default;
+    }
+
+    .mock-content {
+      display: flex;
+      align-items: stretch;
+      border-top: 1px solid #e4eaf2;
+    }
+
+    /* 左侧树 */
+    .mock-tree {
+      width: 150px;
+      flex-shrink: 0;
+      border-right: 1px solid #e4eaf2;
+      padding: 8px 10px 8px 12px;
+    }
+
+    .mock-tree-title {
+      font-size: 12px;
+      color: #4e5969;
+      margin-bottom: 6px;
+    }
+
+    .mock-search {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      border: 1px solid #c9d3de;
+      border-radius: 2px;
+      background: #fff;
+      padding: 0 8px;
+      color: #2b7de1;
+      margin-bottom: 6px;
+    }
+
+    .mock-search .lens {
+      color: #a8b3c0;
+      font-size: 11px;
+    }
+
+    .mock-node {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      padding: 0 8px;
+      color: #4e5969;
+    }
+
+    .mock-node.active {
+      background: #dbeafd;
+      color: #2b7de1;
+    }
+
+    .mock-node .folder {
+      color: #e8a23b;
+      font-size: 13px;
+    }
+
+    /* 右侧列表 */
+    .mock-list {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px 10px;
+    }
+
+    .mock-list-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #4e5969;
+      margin-bottom: 6px;
+    }
+
+    .mock-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    .mock-table th,
+    .mock-table td {
+      text-align: center;
+      padding: 4px 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mock-table td:first-child {
+      text-align: left;
+    }
+
+    .mock-table thead th {
+      background: #f0f3f7;
+      color: #4e5969;
+      font-weight: 500;
+      border: 1px solid #e4eaf2;
+    }
+
+    .mock-table thead th .sort {
+      color: #a8b3c0;
+      margin-left: 2px;
+    }
+
+    .mock-table tbody td {
+      border: 1px solid #eef1f5;
+      color: #8695a8;
+    }
+
+    .mock-table tbody tr.highlight {
+      background: #dbeafd;
+    }
+
+    .mock-table tbody tr.highlight td.name {
+      color: #2b7de1;
+    }
+
+    .mock-checkbox {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 1px solid #c9d3de;
+      border-radius: 2px;
+      background: #fff;
+      vertical-align: middle;
+      position: relative;
+    }
+
+    .mock-checkbox.checked {
+      background: #2b7de1;
+      border-color: #2b7de1;
+    }
+
+    .mock-checkbox.checked::after {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 0.5px;
+      width: 4px;
+      height: 7px;
+      border: solid #fff;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+
+    .mock-note {
+      text-align: center;
+      color: #c78432;
+      padding: 8px 0 2px;
+    }
+
+    /* ========== 底部按钮 ========== */
+    .dialog-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 10px 16px 14px;
+    }
+
+    .btn {
+      min-width: 64px;
+      height: 30px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+
+    .btn-default {
+      border: 1px solid #c9d3de;
+      background: #fff;
+      color: #4e5969;
+    }
+
+    .btn-default:hover {
+      color: #2b7de1;
+      border-color: #7eb1f7;
+    }
+
+    .btn-primary {
+      border: 1px solid #2b7de1;
+      background: #2b7de1;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #246fc9;
+    }
+  </style>
+</head>
+<body>
+  <div class="dialog">
+    <!-- 标题栏 -->
+    <div class="dialog-header">
+      <div class="dialog-title">发布设置</div>
+      <button class="dialog-close" title="关闭">✕</button>
+    </div>
+
+    <div class="dialog-body">
+      <!-- 发布终端 -->
+      <h3 class="section-title">发布终端</h3>
+      <div class="terminal-bar">
+        <span class="terminal-label">默认发布至：</span>
+        <span class="terminal-tag"><i class="check-icon">✓</i>网页端（独立式、嵌入式）</span>
+        <span class="terminal-tag"><i class="check-icon">✓</i>移动端</span>
+      </div>
+
+      <!-- 发布门户 -->
+      <h3 class="section-title">发布门户</h3>
+      <div class="portal-panel">
+        <p class="portal-tip" id="portalTip">
+          报告已自动生成菜单地址，请到 <span class="link">系统管理 – 门户管理 – 自定义模块管理</span> 查找。
+        </p>
+
+        <div class="form-row">
+          <label class="form-label">模块类别：</label>
+          <select id="categorySelect" class="form-input form-select">
+            <option value="数据工具链" selected>数据工具链</option>
+            <option value="数据服务">数据服务</option>
+            <option value="报表分析">报表分析</option>
+            <option value="专题看板">专题看板</option>
+          </select>
+          <button class="copy-btn" type="button">复制</button>
+        </div>
+        <div class="form-row">
+          <label class="form-label">报告名称：</label>
+          <input class="form-input" value="测试培训1544" readonly />
+          <button class="copy-btn" type="button">复制</button>
+        </div>
+
+        <div class="paste-tip">
+          <span class="bulb">💡</span>
+          <span><strong>复制模块类别 / 报告名称</strong>，粘贴至左侧「模块类别」<span class="dark">搜索框或列表中</span>查询定位菜单。</span>
+        </div>
+
+        <!-- 内嵌门户示意图 -->
+        <div class="portal-mock">
+          <div class="mock-topbar">
+            <span class="mock-breadcrumb">系统管理<span class="sep">&gt;</span>门户管理</span>
+            <button class="mock-crumb-btn" type="button">自定义模块管理</button>
+          </div>
+
+          <div class="mock-content">
+            <!-- 左侧模块类别树 -->
+            <div class="mock-tree">
+              <div class="mock-tree-title">模块类别</div>
+              <div class="mock-search"><span class="lens">🔍</span>粘贴查询</div>
+              <div class="mock-node active"><span class="folder">📁</span><span id="mockNodeName">数据工具链</span></div>
+            </div>
+
+            <!-- 右侧模块列表 -->
+            <div class="mock-list">
+              <div class="mock-list-title">模块列表</div>
+              <table class="mock-table">
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>用途</th>
+                    <th>编码</th>
+                    <th>类型<span class="sort">▾</span></th>
+                    <th>内容URL</th>
+                    <th>打开方式<span class="sort">▾</span></th>
+                    <th>授权方式<span class="sort">▾</span></th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="highlight">
+                    <td class="name"><i class="mock-checkbox checked"></i>&nbsp;<span id="mockRowName">数据工具链</span></td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                  </tr>
+                  <tr>
+                    <td><i class="mock-checkbox"></i>&nbsp;</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                    <td>...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="mock-note">高亮为示意位置，实际名称以系统为准</div>
+      </div>
+    </div>
+
+    <!-- 底部按钮 -->
+    <div class="dialog-footer">
+      <button class="btn btn-default" type="button">取消</button>
+      <button class="btn btn-primary" type="button">确定</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var select = document.getElementById('categorySelect');
+      var tip = document.getElementById('portalTip');
+      var mockNode = document.getElementById('mockNodeName');
+      var mockRow = document.getElementById('mockRowName');
+      var LINK = '系统管理 – 门户管理 – 自定义模块管理';
+
+      // 提示词规则：
+      // - 数据工具链：报告自动生成菜单地址，直接到门户查找
+      // - 其他模块类别：报告发布至所选分类下，需到对应分类中查找定位
+      function updateTips() {
+        var category = select.value;
+        if (category === '数据工具链') {
+          tip.innerHTML = '报告已自动生成菜单地址，请到 <span class="link">' + LINK + '</span> 查找。';
+        } else {
+          tip.innerHTML = '报告将发布至「<strong>' + category + '</strong>」分类下，请到 <span class="link">' + LINK + '</span> 的「<strong>' + category + '</strong>」分类中查找定位。';
+        }
+        mockNode.textContent = category;
+        mockRow.textContent = category;
+      }
+
+      select.addEventListener('change', updateTips);
+      updateTips();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>术语中心｜PRD对齐版：文档智能解析→待审核→策略草稿</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<script>tailwind.config={theme:{extend:{colors:{primary:'#165DFF',danger:'#F53F3F',success:'#00B42A',warn:'#FF7D00'}}}}</script>
+<style>
+.page{display:none}.page.active{display:block}
+.menu-item.active{background:#e8f0ff;color:#165DFF;font-weight:500}
+.tag-biz{background:#e8f0ff;color:#165DFF}.tag-perm{background:#fff7e8;color:#ff7d00}
+.tag-field{background:#f2f3f5;color:#64748b}
+.conf-high{background:#e8ffea;color:#00B42A}.conf-mid{background:#fff7e8;color:#ff7d00}.conf-low{background:#fee8e8;color:#F53F3F}
+.st-wait{background:#e8f0ff;color:#165DFF}.st-pass{background:#e8ffea;color:#00B42A}.st-rej{background:#fee8e8;color:#F53F3F}
+.st-draft{background:#fff7e8;color:#ff7d00}.st-void{background:#f2f3f5;color:#98a2b3}
+.risk-card{background:#fffdf5;border:1px solid #ffe4b5}
+.drawer{transform:translateX(100%);transition:.3s}.drawer.open{transform:translateX(0)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.25s;z-index:60;background:#1d2129;color:#fff;padding:10px 18px;border-radius:6px;font-size:13px;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.tab-btn{padding:6px 14px;border:1px solid #e5e6eb;border-bottom:none;border-radius:4px 4px 0 0;cursor:pointer;font-size:13px}
+.tab-btn.active{background:#165DFF;color:#fff;border-color:#165DFF}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-700">
+<div class="flex h-screen overflow-hidden">
+  <aside class="w-56 bg-white border-r border-slate-200 flex flex-col shrink-0">
+    <div class="p-4 border-b font-bold text-lg" style="color:#165DFF"><i class="fa fa-book mr-2"></i>术语中心</div>
+    <nav class="p-2 space-y-1">
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-review"><i class="fa fa-inbox mr-2"></i>待审核 <span id="badge-review" class="bg-danger text-white text-xs rounded-full px-1.5 ml-1"></span></div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-terms"><i class="fa fa-list mr-2"></i>正式术语库</div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-upload"><i class="fa fa-upload mr-2"></i>文档上传解析</div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-policy"><i class="fa fa-shield mr-2"></i>权限策略草稿</div>
+      <div class="menu-item py-2 px-3 rounded hover:bg-blue-50 cursor-pointer text-sm" data-target="page-audit"><i class="fa fa-history mr-2"></i>审计链路</div>
+    </nav>
+    <div class="mt-auto p-3 text-xs text-slate-400 border-t">
+      <div class="font-medium text-slate-500 mb-1">PRD 铁律</div>
+      <div>· 解析即建议，不直接入库</div>
+      <div>· 业务/权限双审批流</div>
+      <div>· 权限术语通过→策略草稿（强制）</div>
+      <div>· 未仿真不可上线</div>
+      <div>· 版本更新只失效旧草稿</div>
+    </div>
+  </aside>
+  <main class="flex-1 overflow-auto">
+
+  <!-- ============ P1 待审核（双页签） ============ -->
+  <div id="page-review" class="page active p-6">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-xl font-semibold">待审核</h2>
+      <div class="text-xs text-slate-500">
+        草稿总数 <b id="cnt-all">0</b> · 低置信度 <b id="cnt-low" class="text-danger">0</b>
+        <button class="ml-3 border rounded px-2 py-1 text-xs" onclick="batchPass('biz')">批量通过(业务·仅高置信)</button>
+        <button class="ml-1 border rounded px-2 py-1 text-xs" onclick="batchPass('perm')">批量通过(权限·仅高置信)</button>
+      </div>
+    </div>
+    <div class="flex gap-2 mb-0">
+      <button class="tab-btn active" id="rtab-biz" onclick="switchReviewTab('biz')">业务术语草稿（<span id="cnt-biz">0</span>）</button>
+      <button class="tab-btn" id="rtab-perm" onclick="switchReviewTab('perm')">权限术语草稿（<span id="cnt-perm">0</span>）</button>
+    </div>
+    <div id="review-list" class="bg-white border border-t-0 rounded-b shadow p-4 space-y-3 min-h-40"></div>
+  </div>
+
+  <!-- ============ P2 正式术语库 ============ -->
+  <div id="page-terms" class="page p-6">
+    <h2 class="text-xl font-semibold mb-3">正式术语库</h2>
+    <div class="bg-white p-3 rounded shadow mb-4 flex gap-3 items-center text-sm">
+      <input id="q-name" class="border rounded px-2 py-1.5 w-52" placeholder="搜索名称" oninput="renderTerms()">
+      <select id="q-type" class="border rounded px-2 py-1.5" onchange="renderTerms()"><option>全部类型</option><option>业务术语</option><option>权限术语</option></select>
+      <span class="text-xs text-slate-400 ml-auto" id="terms-count"></span>
+    </div>
+    <div class="bg-white rounded shadow overflow-auto">
+      <table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr>
+        <th class="text-left p-3 border-b">术语ID</th><th class="text-left p-3 border-b">名称</th><th class="text-left p-3 border-b">类型</th>
+        <th class="text-left p-3 border-b">业务域</th><th class="text-left p-3 border-b">关联资产</th>
+        <th class="text-left p-3 border-b">来源</th><th class="text-left p-3 border-b">联动</th><th class="text-left p-3 border-b">操作</th>
+      </tr></thead><tbody id="terms-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ============ P3 文档上传解析（双入口合一演示） ============ -->
+  <div id="page-upload" class="page p-6">
+    <h2 class="text-xl font-semibold mb-1">文档上传解析</h2>
+    <p class="text-xs text-slate-400 mb-4">双入口（术语中心 / 文档中心）汇入同一解析服务；源文件统一归档文档中心并带版本；解析结果一律为草稿，进待审核池</p>
+    <div class="bg-white rounded shadow p-4 mb-4">
+      <div class="grid grid-cols-3 gap-3 text-sm">
+        <div><label class="text-xs text-slate-400">入口</label>
+          <select id="up-entry" class="border w-full rounded px-2 py-1.5 mt-1"><option>术语中心上传</option><option>文档中心上传</option></select></div>
+        <div><label class="text-xs text-slate-400">文件（演示）</label>
+          <select id="up-file" class="border w-full rounded px-2 py-1.5 mt-1">
+            <option value="excel">财务术语清单.xlsx（v1.0）</option>
+            <option value="word">财务管理制度.docx（v1.0）</option>
+            <option value="pdf">人事管理制度.pdf（v1.0）</option>
+          </select></div>
+        <div><label class="text-xs text-slate-400">文档业务域（草稿继承）</label>
+          <select id="up-domain" class="border w-full rounded px-2 py-1.5 mt-1"><option>成本管理</option><option>收入管理</option><option>人力域</option></select></div>
+      </div>
+      <div class="mt-3 pt-3 border-t flex items-center gap-4 text-sm">
+        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="up-parse" checked> <b>开启智能解析</b><span class="text-xs text-slate-400">（关闭则仅归档，不产生草稿）</span></label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="up-permswitch" checked> 提取权限规则<span class="text-xs text-slate-400">（解析开关的权限识别子项）</span></label>
+        <button class="bg-primary text-white px-4 py-1.5 rounded ml-auto" onclick="doUpload()">上传并解析</button>
+      </div>
+      <p class="text-xs text-slate-400 mt-2">说明：开启后提取业务术语与权限规则，结果为草稿须人工审核；源文件归档文档中心保留版本，术语中心入口的归档动作对用户透明。</p>
+    </div>
+    <div class="bg-white rounded shadow p-4">
+      <div class="text-sm font-medium mb-2">文档中心（归档与版本）</div>
+      <table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr>
+        <th class="text-left p-2 border-b">文档ID</th><th class="text-left p-2 border-b">名称</th><th class="text-left p-2 border-b">版本</th>
+        <th class="text-left p-2 border-b">解析开关</th><th class="text-left p-2 border-b">来源入口</th><th class="text-left p-2 border-b">操作</th>
+      </tr></thead><tbody id="doc-body"></tbody></table>
+      <p class="text-xs text-slate-400 mt-2">版本更新：对已开启解析的文档点「更新版本」→ 重新解析出新草稿，旧草稿自动置为已失效（不冲击已入库术语与策略）。</p>
+    </div>
+  </div>
+
+  <!-- ============ P4 权限策略草稿 ============ -->
+  <div id="page-policy" class="page p-6">
+    <h2 class="text-xl font-semibold mb-1">权限策略草稿（策略中心承接视图）</h2>
+    <p class="text-xs text-slate-400 mb-4">来源：权限术语审核通过自动生成；状态强制草稿，完成仿真前上线按钮置灰（R3/R4）</p>
+    <div class="bg-white rounded shadow overflow-auto">
+      <table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr>
+        <th class="text-left p-3 border-b">策略ID</th><th class="text-left p-3 border-b">名称</th><th class="text-left p-3 border-b">来源</th>
+        <th class="text-left p-3 border-b">状态</th><th class="text-left p-3 border-b">溯源</th><th class="text-left p-3 border-b">仿真</th><th class="text-left p-3 border-b">操作</th>
+      </tr></thead><tbody id="policy-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ============ P5 审计链路 ============ -->
+  <div id="page-audit" class="page p-6">
+    <h2 class="text-xl font-semibold mb-3">审计链路（写入即留痕）</h2>
+    <div class="bg-white rounded shadow overflow-auto">
+      <table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr>
+        <th class="text-left p-3 border-b">时间</th><th class="text-left p-3 border-b">操作人</th><th class="text-left p-3 border-b">动作</th>
+        <th class="text-left p-3 border-b">对象链</th><th class="text-left p-3 border-b">来源</th>
+      </tr></thead><tbody id="audit-body"></tbody></table>
+    </div>
+  </div>
+  </main>
+</div>
+
+<!-- 草稿编辑弹窗 -->
+<div id="modal-edit" class="fixed inset-0 bg-black/40 items-center justify-center z-30" style="display:none">
+  <div class="bg-white w-[560px] rounded-lg p-5 shadow-xl">
+    <div class="flex justify-between mb-3"><h3 class="font-semibold">编辑草稿</h3><i class="fa fa-times cursor-pointer text-slate-400" onclick="closeEdit()"></i></div>
+    <div class="space-y-2 text-sm">
+      <div><label class="text-xs text-slate-400">名称</label><input id="e-name" class="border w-full rounded px-2 py-1.5 mt-1"></div>
+      <div><label class="text-xs text-slate-400">定义 / 规则描述</label><textarea id="e-def" class="border w-full rounded px-2 py-1.5 mt-1" rows="2"></textarea></div>
+      <div><label class="text-xs text-slate-400">业务域（空则必须选择后方可通过 R8）</label>
+        <select id="e-domain" class="border w-full rounded px-2 py-1.5 mt-1"><option value="">--必须选择--</option><option>成本管理</option><option>收入管理</option><option>人力域</option></select></div>
+      <div class="text-xs text-slate-400">原文对照（只读）：<div id="e-orig" class="bg-slate-50 rounded p-2 mt-1 text-slate-600"></div></div>
+    </div>
+    <div class="flex justify-end mt-4 space-x-2">
+      <button class="border px-3 py-1.5 rounded text-sm" onclick="closeEdit()">取消</button>
+      <button class="bg-primary text-white px-3 py-1.5 rounded text-sm" onclick="saveEdit()">保存草稿</button>
+    </div>
+  </div>
+</div>
+
+<!-- 驳回弹窗 -->
+<div id="modal-reject" class="fixed inset-0 bg-black/40 items-center justify-center z-30" style="display:none">
+  <div class="bg-white w-[440px] rounded-lg p-5 shadow-xl">
+    <h3 class="font-semibold mb-3">驳回草稿（须填写原因）</h3>
+    <textarea id="r-reason" class="w-full border rounded p-2 text-sm" rows="3" placeholder="驳回原因（必填）"></textarea>
+    <div class="flex justify-end mt-4 space-x-2">
+      <button class="border px-3 py-1.5 rounded text-sm" onclick="closeReject()">取消</button>
+      <button class="bg-danger text-white px-3 py-1.5 rounded text-sm" onclick="confirmReject()">确认驳回</button>
+    </div>
+  </div>
+</div>
+
+<!-- 权限术语通过→指引弹窗 -->
+<div id="modal-guide" class="fixed inset-0 bg-black/40 items-center justify-center z-30" style="display:none">
+  <div class="bg-white w-[480px] rounded-lg p-5 shadow-xl">
+    <h3 class="font-semibold mb-2">权限术语已通过</h3>
+    <div class="text-sm space-y-2">
+      <div>✓ 已写入正式术语库：<b id="g-term"></b></div>
+      <div>✓ 已生成策略草稿：<b id="g-policy" class="text-warn"></b>（状态强制草稿，未仿真不上线）</div>
+      <div class="text-xs text-slate-500">后续步骤：请在权限策略草稿页核对主体与资产 → 运行仿真 → 手动上线。审核人不得跳过策略中心直接发布。</div>
+    </div>
+    <div class="flex justify-end mt-4"><button class="bg-primary text-white px-4 py-1.5 rounded text-sm" onclick="closeGuide();switchPage('page-policy')">前往策略草稿</button></div>
+  </div>
+</div>
+
+<!-- 术语详情抽屉 -->
+<div id="drawer" class="drawer fixed right-0 top-0 w-[460px] h-full bg-white shadow-2xl p-5 z-20 overflow-auto">
+  <div class="flex justify-between items-center mb-4"><h3 class="font-semibold" id="dw-title"></h3><i class="fa fa-times cursor-pointer text-slate-400" onclick="$('drawer').classList.remove('open')"></i></div>
+  <div id="dw-body" class="text-sm space-y-3"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ==================================================================
+   单一数据源：DOC(文档/版本) → DRAFT(草稿/状态机) → TERM(正式库) → POLICY(策略草稿) → AUDIT
+   ID 规则：DOC-xxx / D-xxxx(草稿) / T-xxx(术语) / POL-xxx(策略)  全链路可溯
+   ================================================================== */
+let DOC=[
+  {id:'DOC-901',name:'财务管理制度.docx',ver:'v1.0',parse:true,entry:'术语中心上传',domain:'成本管理'},
+  {id:'DOC-902',name:'人事管理制度.pdf',ver:'v1.0',parse:true,entry:'文档中心上传',domain:'人力域'}
+];
+let DRAFT=[];
+let TERM=[
+  {id:'T-001',name:'项目成本',type:'biz',def:'项目全周期费用合计',syn:['工程成本'],domain:'成本管理',assets:['字段:合同金额'],src:'DOC-901',draftId:null,policyId:null},
+  {id:'T-002',name:'人员薪资',type:'biz',def:'员工月度应发薪资',syn:['工资'],domain:'人力域',assets:['字段:薪资金额'],src:'DOC-902',draftId:null,policyId:null}
+];
+let POLICY=[];
+let AUDIT=[];
+let seq={draft:1,term:3,pol:1};
+let reviewTab='biz',editId=null,rejectId=null;
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2400);}
+function now(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
+function logA(act,chain,src){AUDIT.unshift({time:now(),who:'李治理',act:act,chain:chain,src:src||'-'});renderAudit();}
+document.querySelectorAll('.menu-item').forEach(el=>el.onclick=()=>switchPage(el.dataset.target));
+function switchPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$(id).classList.add('active');
+  document.querySelectorAll('.menu-item').forEach(m=>m.classList.toggle('active',m.dataset.target===id));}
+
+/* ============ 解析服务（模拟，产草稿） ============ */
+const PARSERS={
+  excel:()=>[
+    {type:'biz',name:'含税总价',def:'合同签订的含税总价款',syn:['含税价'],conf:'high',risk:'',excerpt:'B3行｜含税总价是指合同签订的含税总价款'},
+    {type:'biz',name:'结算金额',def:'竣工结算确认的金额',syn:[],conf:'mid',risk:'',excerpt:'B4行｜结算金额：竣工结算确认的金额'},
+    {type:'biz',name:'安全文明施工费',def:'安全防护与文明施工措施费',syn:[],conf:'high',risk:'',excerpt:'B6行｜安全文明施工费是指安全防护与文明施工措施费'}
+  ],
+  word:()=>[
+    {type:'biz',name:'含税总价',def:'合同签订的含税总价款',syn:['含税价'],conf:'high',risk:'',excerpt:'第3.1条｜含税总价是指合同签订的含税总价款'},
+    {type:'perm',name:'财务数据仅本部门可见',def:'财务人员只可以本部门财务数据，只有财务总监可以看全部部门数据',syn:[],conf:'high',risk:'',rule:'财务人员·部门ID=用户部门；财务总监·不限',excerpt:'第5.2条｜财务人员只可以本部门财务数据，只有财务总监可以看全部部门数据'},
+    {type:'perm',name:'管理层看全部数据',def:'管理层可查看全部部门数据',syn:[],conf:'low',risk:'主体不明：未定义管理层范围',excerpt:'第5.3条｜管理层看全部数据'}
+  ],
+  pdf:()=>[
+    {type:'biz',name:'月度应发薪资',def:'员工月度应发薪资总额',syn:['工资'],conf:'mid',risk:'',excerpt:'第2.1条｜月度应发薪资是指员工月度应发薪资总额'},
+    {type:'perm',name:'薪酬仅人力及本人可见',def:'薪酬数据仅人力资源部及本人可见',syn:[],conf:'high',risk:'',rule:'人力部·全部可见；本人·人员id=用户id',excerpt:'第4.2条｜薪酬数据仅人力资源部及本人可见'}
+  ]
+};
+function recommend(name,syn){
+  const names=[name].concat(syn||[]);const FIELDS=['合同金额','结算金额','部门ID','组织ID','人员id','薪资金额','项目编号'];
+  const hits=[];FIELDS.forEach(f=>names.forEach(n=>{if(f===n)hits.push({ref:'字段:'+f,why:'同名精确'});else if(f.indexOf(n)>=0||n.indexOf(f)>=0)hits.push({ref:'字段:'+f,why:'名称包含'});}));
+  const seen={};return hits.filter(h=>!seen[h.ref]&&(seen[h.ref]=1)).slice(0,3);
+}
+function doUpload(){
+  const entry=$('up-entry').value,ft=$('up-file').value,dom=$('up-domain').value;
+  const parseOn=$('up-parse').checked,permOn=$('up-permswitch').checked;
+  const names={excel:'财务术语清单.xlsx',word:'财务管理制度.docx',pdf:'人事管理制度.pdf'};
+  let doc=DOC.find(d=>d.name===names[ft]);
+  if(!doc){doc={id:'DOC-'+String(901+DOC.length),name:names[ft],ver:'v1.0',parse:parseOn,entry:entry,domain:dom};DOC.push(doc);
+    logA('文档归档',doc.id+' '+doc.name+' '+doc.ver,entry);}
+  else{doc.ver='v'+(parseFloat(doc.ver.slice(1))+0.1).toFixed(1);doc.parse=parseOn;
+    let voided=0;DRAFT.forEach(dr=>{if(dr.docId===doc.id&&dr.status==='wait'){dr.status='void';voided++;}});
+    logA('文档版本更新',doc.id+' → '+doc.ver+(voided?('，旧草稿失效'+voided+'条'):''),entry);}
+  renderDocs();
+  if(!parseOn){toast('已归档 '+doc.name+' '+doc.ver+'（未开启解析，不产生草稿）');return;}
+  let items=PARSERS[ft]();
+  if(!permOn)items=items.filter(i=>i.type!=='perm');
+  let made=0;
+  items.forEach(it=>{
+    if(TERM.some(t=>t.name===it.name)||DRAFT.some(d=>d.name===it.name&&d.status==='wait'&&d.docId===doc.id))return;
+    DRAFT.push({id:'D-'+String(seq.draft++).padStart(4,'0'),type:it.type,name:it.name,def:it.def,syn:it.syn||[],
+      conf:it.conf,risk:it.risk,rule:it.rule||'',excerpt:it.excerpt,docId:doc.id,docVer:doc.ver,domain:dom,
+      status:'wait',reason:'',rec:recommend(it.name,it.syn),origin:it.def});
+    made++;
+  });
+  logA('解析完成','生成草稿'+made+'条 ← '+doc.id+' '+doc.ver,entry);
+  renderAll();
+  toast('解析完成：新草稿 '+made+' 条，已进待审核池');
+  switchPage('page-review');
+}
+
+/* ============ P1 待审核 ============ */
+function switchReviewTab(t){reviewTab=t;
+  $('rtab-biz').className='tab-btn'+(t==='biz'?' active':'');
+  $('rtab-perm').className='tab-btn'+(t==='perm'?' active':'');
+  renderReview();}
+function renderReview(){
+  const waits=DRAFT.filter(d=>d.status==='wait');
+  $('cnt-all').textContent=waits.length;
+  $('cnt-low').textContent=waits.filter(d=>d.conf==='low').length;
+  $('cnt-biz').textContent=waits.filter(d=>d.type==='biz').length;
+  $('cnt-perm').textContent=waits.filter(d=>d.type==='perm').length;
+  $('badge-review').textContent=waits.length||'';
+  const list=DRAFT.filter(d=>d.type===(reviewTab==='biz'?'biz':'perm'));
+  list.sort((a,b)=>(a.status==='wait'?0:1)-(b.status==='wait'?0:1));
+  $('review-list').innerHTML=list.length?list.map(d=>{
+    const confCls=d.conf==='high'?'conf-high':d.conf==='mid'?'conf-mid':'conf-low';
+    const stCls={wait:'st-wait',passed:'st-pass',rejected:'st-rej',void:'st-void',draft:'st-draft'}[d.status]||'st-void';
+    const stTxt={wait:'待审核',passed:'已通过',rejected:'已驳回',void:'已失效',draft:'已生成策略草稿'}[d.status];
+    const low=d.conf==='low';
+    return '<div class="border rounded p-3 '+(low?'risk-card':'')+'" style="'+(d.status!=='wait'?'opacity:.62;':'')+'">'
+      +'<div class="flex items-center gap-2 flex-wrap">'
+      +'<span class="font-medium">'+esc(d.name)+'</span>'
+      +'<span class="text-xs font-mono text-slate-400">'+d.id+'</span>'
+      +'<span class="text-xs px-1.5 py-0.5 rounded '+confCls+'">置信度:'+(d.conf==='high'?'高':d.conf==='mid'?'中':'低')+'</span>'
+      +(d.risk?'<span class="text-xs px-1.5 py-0.5 rounded conf-low">⚠'+esc(d.risk)+'</span>':'')
+      +'<span class="text-xs px-1.5 py-0.5 rounded '+stCls+'">'+stTxt+'</span>'
+      +(d.docVer?'<span class="text-xs text-slate-400 ml-auto">'+d.docId+' · '+d.docVer+'</span>':'')
+      +'</div>'
+      +'<div class="text-xs text-slate-600 mt-1">'+esc(d.def)+(d.rule?' <span class="text-warn">｜规则：'+esc(d.rule)+'</span>':'')+'</div>'
+      +'<div class="text-xs text-slate-400 mt-0.5">原文：'+esc(d.excerpt)+' ｜ 业务域：<b class="'+(d.domain?'':'text-danger')+'">'+(d.domain||'（空·通过前必选 R8）')+'</b> ｜ 推荐关联：'+(d.rec.map(r=>'<span class="tag-field px-1 rounded mr-1">'+esc(r.ref)+'</span>').join('')||'无')+'</div>'
+      +(d.status==='rejected'?'<div class="text-xs text-danger mt-1">驳回原因：'+esc(d.reason)+'</div>':'')
+      +'<div class="mt-2 flex gap-3 text-xs">'
+      +(d.status==='wait'
+        ?'<a class="text-primary cursor-pointer" onclick="openEdit(\''+d.id+'\')">编辑</a>'
+         +'<a class="text-primary cursor-pointer" onclick="passDraft(\''+d.id+'\')">通过</a>'
+         +'<a class="text-danger cursor-pointer" onclick="openReject(\''+d.id+'\')">驳回</a>'
+         +(low?'<span class="text-slate-400">低置信度：不可批量通过，须逐条确认</span>':'')
+        :d.status==='rejected'
+        ?'<a class="text-primary cursor-pointer" onclick="openEdit(\''+d.id+'\')">编辑后重新提交</a>'
+        :'<span class="text-slate-400">只读（状态归档）</span>')
+      +'</div></div>';
+  }).join(''):'<div class="text-slate-400 text-sm p-4 text-center">当前页签暂无草稿</div>';
+}
+function openEdit(id){editId=id;const d=DRAFT.find(x=>x.id===id);
+  $('e-name').value=d.name;$('e-def').value=d.def;$('e-domain').value=d.domain||'';
+  $('e-orig').textContent=d.origin||d.def;
+  $('modal-edit').style.display='flex';}
+function closeEdit(){$('modal-edit').style.display='none';}
+function saveEdit(){const d=DRAFT.find(x=>x.id===editId);
+  d.name=$('e-name').value.trim()||d.name;d.def=$('e-def').value;d.domain=$('e-domain').value;d.status='wait';
+  logA('草稿编辑',d.id+'（保留原文对照）',d.docId);
+  closeEdit();renderAll();toast('草稿已保存（保留解析原文对照）');}
+function openReject(id){rejectId=id;$('r-reason').value='';$('modal-reject').style.display='flex';}
+function closeReject(){$('modal-reject').style.display='none';}
+function confirmReject(){
+  const why=$('r-reason').value.trim();
+  if(!why){toast('驳回必须填写原因');return;}
+  const d=DRAFT.find(x=>x.id===rejectId);d.status='rejected';d.reason=why;
+  logA('草稿驳回',d.id+' 原因：'+why,d.docId);
+  closeReject();renderAll();toast(d.id+' 已驳回（保留可追溯，可编辑后重新提交）');}
+function passDraft(id){
+  const d=DRAFT.find(x=>x.id===id);
+  if(!d.domain){toast('业务域为空：必须选择业务域后方可通过（R8）');openEdit(id);return;}
+  if(d.risk){toast('存在风险标签（'+d.risk+'）：须先人工消除风险，不可直接通过');return;}
+  const tid='T-'+String(seq.term++).padStart(3,'0');
+  TERM.push({id:tid,name:d.name,type:d.type,def:d.def,syn:d.syn.slice(),domain:d.domain,
+    assets:d.rec.map(r=>r.ref),src:d.docId,draftId:d.id,policyId:null});
+  d.status='passed';d.passedTermId=tid;
+  logA('草稿通过',d.id+' → '+tid+(d.type==='perm'?'（权限术语，触发策略草稿）':'（业务术语，触发血缘刷新）'),d.docId);
+  if(d.type==='biz'){
+    logA('血缘刷新事件','terms-updated：'+tid,d.docId);
+    toast('业务术语已入库 '+tid+'，血缘图谱将刷新');
+    renderAll();
+  }else{
+    const pid='POL-'+String(seq.pol++).padStart(3,'0');
+    POLICY.push({id:pid,name:d.name,fromTerm:tid,fromDraft:d.id,srcDoc:d.docId,excerpt:d.excerpt,
+      rule:d.rule,subject:'财务人员（解析候选）',assets:d.rec.map(r=>r.ref),status:'草稿',simDone:false});
+    d.status='draft';d.policyId=pid;
+    TERM.find(t=>t.id===tid).policyId=pid;
+    logA('生成策略草稿',pid+' ← '+tid+'（状态强制草稿，未仿真不上线 R3/R4）',d.docId);
+    $('g-term').textContent=tid+' '+d.name;
+    $('g-policy').textContent=pid+'（草稿）';
+    $('modal-guide').style.display='flex';
+    renderAll();
+  }
+}
+function closeGuide(){$('modal-guide').style.display='none';}
+function batchPass(type){
+  const cands=DRAFT.filter(d=>d.status==='wait'&&d.type===type&&d.conf==='high'&&!d.risk&&d.domain);
+  const blockedLow=DRAFT.filter(d=>d.status==='wait'&&d.type===type&&d.conf==='low').length;
+  if(blockedLow){toast('含 '+blockedLow+' 条低置信度草稿：已跳过（R9 低置信度不得批量通过），仅高置信可批量');}
+  if(!cands.length){toast('无可批量通过的高置信草稿');return;}
+  cands.forEach(d=>passDraftSilent(d));
+  renderAll();
+  toast('批量通过 '+cands.length+' 条高置信'+(type==='biz'?'业务':'权限')+'草稿'+(type==='perm'?'（已逐条生成策略草稿）':''));
+}
+function passDraftSilent(d){
+  const tid='T-'+String(seq.term++).padStart(3,'0');
+  TERM.push({id:tid,name:d.name,type:d.type,def:d.def,syn:d.syn.slice(),domain:d.domain,assets:d.rec.map(r=>r.ref),src:d.docId,draftId:d.id,policyId:null});
+  d.status='passed';d.passedTermId=tid;
+  logA('草稿通过(批量)',d.id+' → '+tid,d.docId);
+  if(d.type==='perm'){
+    const pid='POL-'+String(seq.pol++).padStart(3,'0');
+    POLICY.push({id:pid,name:d.name,fromTerm:tid,fromDraft:d.id,srcDoc:d.docId,excerpt:d.excerpt,rule:d.rule,subject:'财务人员（解析候选）',assets:d.rec.map(r=>r.ref),status:'草稿',simDone:false});
+    d.status='draft';d.policyId=pid;
+    TERM.find(t=>t.id===tid).policyId=pid;
+    logA('生成策略草稿',pid+' ← '+tid,d.docId);
+  }
+}
+
+/* ============ P2 正式术语库 ============ */
+function renderTerms(){
+  const kw=($('q-name').value||'').trim(),ty=$('q-type').value;
+  const rows=TERM.filter(t=>{
+    if(kw&&t.name.indexOf(kw)<0)return false;
+    if(ty!=='全部类型'&&t.type!==(ty==='业务术语'?'biz':'perm'))return false;
+    return true;});
+  $('terms-count').textContent='共 '+rows.length+' / '+TERM.length+' 条';
+  $('terms-body').innerHTML=rows.map(t=>'<tr class="border-b hover:bg-slate-50">'
+    +'<td class="p-3 font-mono text-xs">'+t.id+'</td>'
+    +'<td class="p-3 text-primary cursor-pointer font-medium" onclick="openTerm(\''+t.id+'\')">'+esc(t.name)+'</td>'
+    +'<td class="p-3"><span class="'+(t.type==='biz'?'tag-biz':'tag-perm')+' px-1.5 rounded text-xs">'+(t.type==='biz'?'业务':'权限')+'</span></td>'
+    +'<td class="p-3 text-xs">'+esc(t.domain)+'</td>'
+    +'<td class="p-3 text-xs">'+(t.assets.map(esc).join('、')||'<span class="text-warn">待关联</span>')+'</td>'
+    +'<td class="p-3 text-xs font-mono">'+(t.src||'人工')+'</td>'
+    +'<td class="p-3 text-xs">'+(t.policyId?'<a class="text-warn cursor-pointer" onclick="switchPage(\'page-policy\')">'+t.policyId+'</a>':'—')+'</td>'
+    +'<td class="p-3 text-xs"><a class="text-primary cursor-pointer" onclick="openTerm(\''+t.id+'\')">详情</a></td>'
+    +'</tr>').join('')||'<tr><td colspan="8" class="p-6 text-center text-slate-400">暂无</td></tr>';
+}
+function openTerm(id){
+  const t=TERM.find(x=>x.id===id),p=POLICY.find(x=>x.id===t.policyId);
+  $('dw-title').textContent='术语详情｜'+t.name;
+  $('dw-body').innerHTML=
+    '<div><span class="'+(t.type==='biz'?'tag-biz':'tag-perm')+' px-1.5 rounded text-xs">'+(t.type==='biz'?'业务术语':'权限术语')+'</span> <span class="text-xs text-slate-400 ml-2">'+t.id+' · 域：'+esc(t.domain)+'</span></div>'
+    +'<div><div class="text-xs text-slate-400 mb-1">'+(t.type==='biz'?'定义':'规则描述')+'</div><div class="bg-slate-50 rounded p-2">'+esc(t.def)+'</div></div>'
+    +'<div><div class="text-xs text-slate-400 mb-1">关联资产</div><div class="text-xs">'+(t.assets.map(a=>'<span class="tag-field px-1.5 rounded mr-1">'+esc(a)+'</span>').join('')||'待关联')+'</div></div>'
+    +'<div><div class="text-xs text-slate-400 mb-1">溯源（R7 双向）</div><div class="text-xs bg-blue-50 border border-blue-100 rounded p-2">'
+    +'来源文档：<a class="text-primary cursor-pointer" onclick="switchPage(\'page-upload\')">'+(t.src||'人工创建')+'</a>'
+    +(t.draftId?'｜草稿：'+t.draftId:'')
+    +(p?'｜<a class="text-warn cursor-pointer" onclick="switchPage(\'page-policy\')">策略草稿：'+p.id+'</a>':'')
+    +(p?'<div class="mt-1 text-slate-500">原文：'+esc(p.excerpt)+'</div>':'')
+    +'</div></div>';
+  $('drawer').classList.add('open');
+}
+
+/* ============ P3 文档 ============ */
+function renderDocs(){
+  $('doc-body').innerHTML=DOC.map(d=>'<tr class="border-b">'
+    +'<td class="p-2 font-mono text-xs">'+d.id+'</td><td class="p-2">'+esc(d.name)+'</td>'
+    +'<td class="p-2 text-xs">'+d.ver+'</td>'
+    +'<td class="p-2 text-xs">'+(d.parse?'<span class="text-success">已开启</span>':'<span class="text-slate-400">关闭</span>')+'</td>'
+    +'<td class="p-2 text-xs">'+esc(d.entry)+'</td>'
+    +'<td class="p-2 text-xs space-x-2">'
+    +'<a class="text-primary cursor-pointer" onclick="bumpVer(\''+d.id+'\')">更新版本（触发重解析）</a> '
+    +'<a class="text-primary cursor-pointer" onclick="filterByDoc(\''+d.id+'\')">查看解析产物</a>'
+    +'</td></tr>').join('');
+}
+function bumpVer(id){
+  const d=DOC.find(x=>x.id===id);
+  if(!d.parse){toast('未开启解析：版本更新不触发解析（仅更新版本）');}
+  $('up-entry').value='文档中心上传';
+  $('up-file').value={'财务管理制度.docx':'word','人事管理制度.pdf':'pdf','财务术语清单.xlsx':'excel'}[d.name];
+  $('up-domain').value=d.domain;
+  doUpload();
+}
+function filterByDoc(id){switchPage('page-review');toast('已按来源文档 '+id+' 过滤（演示：切到待审核页）');}
+
+/* ============ P4 策略草稿 ============ */
+function renderPolicy(){
+  $('policy-body').innerHTML=POLICY.map(p=>'<tr class="border-b">'
+    +'<td class="p-3 font-mono text-xs">'+p.id+'</td>'
+    +'<td class="p-3 font-medium">'+esc(p.name)+'</td>'
+    +'<td class="p-3 text-xs">术语解析 · <a class="text-primary cursor-pointer" onclick="switchPage(\'page-terms\')">'+p.fromTerm+'</a> · 草稿'+p.fromDraft+'</td>'
+    +'<td class="p-3"><span class="st-draft px-1.5 py-0.5 rounded text-xs">'+p.status+'</span></td>'
+    +'<td class="p-3 text-xs">'+p.srcDoc+' ｜ '+esc((p.excerpt||'').slice(0,16))+'…</td>'
+    +'<td class="p-3 text-xs">'+(p.simDone?'<span class="text-success">✓已仿真</span>':'<span class="text-slate-400">未仿真</span>')+'</td>'
+    +'<td class="p-3 text-xs space-x-2">'
+    +'<a class="text-primary cursor-pointer" onclick="runSim(\''+p.id+'\')">运行仿真</a> '
+    +'<a class="'+(p.simDone?'text-success':'text-slate-300 cursor-not-allowed')+' cursor-pointer" onclick="'+(p.simDone?('goLive(\''+p.id+'\')'):'toast(\'未完成仿真：上线按钮置灰（R4）\')')+'">上线</a>'
+    +'</td></tr>').join('')||'<tr><td colspan="7" class="p-6 text-center text-slate-400">暂无策略草稿（权限术语审核通过后自动生成）</td></tr>';
+}
+function runSim(id){
+  const p=POLICY.find(x=>x.id===id);p.simDone=true;
+  logA('策略仿真',id+'（合并条件：'+(p.rule||'—')+' 主体：'+p.subject+'）','-');
+  renderPolicy();toast(id+' 仿真通过：上线按钮已解锁');}
+function goLive(id){
+  const p=POLICY.find(x=>x.id===id);
+  if(!p.simDone){toast('R4：未仿真不可上线');return;}
+  p.status='已生效';
+  logA('策略上线',id+' 下发引擎（治理人员手动操作）','-');
+  renderPolicy();toast(id+' 已上线生效，下发引擎');}
+
+/* ============ P5 审计 ============ */
+function renderAudit(){
+  $('audit-body').innerHTML=AUDIT.map(a=>'<tr class="border-b">'
+    +'<td class="p-3 text-xs">'+esc(a.time)+'</td><td class="p-3">'+esc(a.who)+'</td>'
+    +'<td class="p-3">'+esc(a.act)+'</td>'
+    +'<td class="p-3 text-xs font-mono">'+esc(a.chain)+'</td>'
+    +'<td class="p-3 text-xs">'+esc(a.src)+'</td></tr>').join('')||'<tr><td colspan="5" class="p-6 text-center text-slate-400">暂无</td></tr>';
+}
+function renderAll(){renderReview();renderTerms();renderDocs();renderPolicy();renderAudit();}
+switchPage('page-review');
+renderAll();
+</script>
+</body>
+</html>

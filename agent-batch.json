@@ -1,0 +1,793 @@
+{
+  "batchId": "agent-20261201-1345",
+  "agent": "cursor",
+  "submittedBy": "liuy-eh",
+  "summary": "扫描本目录建表 DDL 共 15 张 ods_ 合同/风险/投标类 OLAP 表及视图.sql 中 6 段 ads/dws 查询 SQL，提炼模型、度量与术语候选",
+  "candidates": {
+    "models": [
+      {
+        "name": "合同识别模型",
+        "kind": "table",
+        "sourceName": "ods_contract_identify",
+        "comment": "合同识别：上传合同文件后由 AI 任务解析并输出识别结果的单据",
+        "domain": "AI合同审查域",
+        "conf": "high",
+        "fields": [
+          ["name", "单据名称", "VARCHAR"],
+          ["code", "单据编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["doc_name", "表单类型", "VARCHAR"],
+          ["project__id", "项目id", "BIGINT"],
+          ["file", "任务文件", "VARCHAR"],
+          ["task_status", "任务状态", "VARCHAR"],
+          ["ai_result", "任务结果", "VARCHAR"],
+          ["task_id", "ai任务id", "VARCHAR"],
+          ["file_md5", "任务文件MD5", "VARCHAR"],
+          ["duration", "任务用时(s)", "INT"],
+          ["control_result", "管控结果", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_contract_identify|task_id", "ods_risk_identification|task_id", "同为 AI 识别任务，按任务 id 关联识别结果"]
+        ]
+      },
+      {
+        "name": "风险审查方案模型",
+        "kind": "table",
+        "sourceName": "ods_risk_audit_plan",
+        "comment": "风险审查方案（企业侧）：定义适用产品/模块与审查条件的方案主表",
+        "domain": "风险审查域",
+        "conf": "high",
+        "fields": [
+          ["name", "单据名称", "VARCHAR"],
+          ["code", "单据编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["status", "开关", "TINYINT"],
+          ["risk_version", "方案版本", "INT"],
+          ["application_type_name", "应用类型名称", "VARCHAR"],
+          ["module_types", "功能模块", "VARCHAR"],
+          ["module_type_name", "模块类型名称", "VARCHAR"],
+          ["product_type_name", "产品类型名称", "VARCHAR"],
+          ["is_template", "是否模板", "TINYINT"]
+        ],
+        "joins": [
+          ["ods_risk_audit_plan|_id", "ods_risk_identification|risk_audit_plan__id", "风险识别任务通过 risk_audit_plan__id 引用审查方案"],
+          ["ods_risk_audit_plan|_id", "ods_tenant_risk_audit_plan|base_plan__id", "租户侧方案通过 base_plan__id 引用企业侧方案模板"]
+        ],
+        "conflict": "与 ods_tenant_risk_audit_plan（风险审查方案-租户侧）字段结构基本相同，靠后缀区分企业/租户两侧，命名易混淆"
+      },
+      {
+        "name": "风险识别任务模型",
+        "kind": "table",
+        "sourceName": "ods_risk_identification",
+        "comment": "风险识别任务：按审查方案对合同文件执行 AI 识别的任务单",
+        "domain": "风险审查域",
+        "conf": "high",
+        "fields": [
+          ["name", "单据名称", "VARCHAR"],
+          ["code", "单据编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["task_status", "任务状态", "VARCHAR"],
+          ["task_id", "ai任务id", "VARCHAR"],
+          ["ai_result", "任务结果", "VARCHAR"],
+          ["file", "任务文件", "VARCHAR"],
+          ["risk_audit_plan__id", "风险审查方案id", "BIGINT"],
+          ["risk_audit_plan_code", "风险审查方案编码", "VARCHAR"],
+          ["risk_audit_plan_name", "风险审查方案名称", "VARCHAR"],
+          ["duration", "任务用时(s)", "INT"],
+          ["cal_module_code", "来源模块编码", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_risk_identification|risk_audit_plan__id", "ods_risk_audit_plan|_id", "识别任务关联其使用的审查方案"],
+          ["ods_risk_identification|_id", "ods_risk_plan_use_record|risk_id", "使用记录通过 risk_id 关联识别任务"]
+        ]
+      },
+      {
+        "name": "风险审查使用记录模型",
+        "kind": "table",
+        "sourceName": "ods_risk_plan_use_record",
+        "comment": "风险审查使用记录：记录 AI 风险识别结果被各业务模块查看/使用的情况",
+        "domain": "风险审查域",
+        "conf": "high",
+        "fields": [
+          ["type_code", "使用类型编码", "VARCHAR"],
+          ["type_name", "使用类型名称", "VARCHAR"],
+          ["ai_risk_result_risk_code", "风险项编码", "VARCHAR"],
+          ["ai_risk_result_risk_name", "风险项名称", "VARCHAR"],
+          ["ai_risk_result_risk_result", "是否有风险", "TINYINT"],
+          ["ai_risk_result_contract_text", "合同原文", "VARCHAR"],
+          ["ai_risk_result_ai_reasoning", "ai推理", "VARCHAR"],
+          ["ai_risk_result_ai_recommendation", "ai处置建议", "VARCHAR"],
+          ["ai_risk_result_risk_level_name", "风险等级名称", "VARCHAR"],
+          ["ai_risk_result_risk_level_color", "风险等级颜色", "VARCHAR"],
+          ["use_date", "使用日期", "DATETIME"],
+          ["use_module_name", "使用模块名称", "VARCHAR"],
+          ["use_bill_info_bill_id", "使用单据id", "VARCHAR"],
+          ["risk_id", "风险识别任务id", "BIGINT"]
+        ],
+        "joins": [
+          ["ods_risk_plan_use_record|risk_id", "ods_risk_identification|_id", "使用记录关联风险识别任务"]
+        ]
+      },
+      {
+        "name": "租户风险审查方案模型",
+        "kind": "table",
+        "sourceName": "ods_tenant_risk_audit_plan",
+        "comment": "风险审查方案-租户侧：租户基于企业侧方案模板生成并可自定义开关的方案",
+        "domain": "风险审查域",
+        "conf": "high",
+        "fields": [
+          ["name", "单据名称", "VARCHAR"],
+          ["code", "单据编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["status", "开关", "TINYINT"],
+          ["is_template", "是否模板", "TINYINT"],
+          ["base_plan_code", "基础方案编码", "VARCHAR"],
+          ["base_plan_name", "基础方案名称", "VARCHAR"],
+          ["base_plan__id", "基础方案id", "BIGINT"],
+          ["risk_version", "方案版本", "INT"],
+          ["application_type_name", "应用类型名称", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_tenant_risk_audit_plan|_id", "ods_tenant_risk_audit_plan_risk_item|_master_id", "方案主表与风险项细表主子关系"],
+          ["ods_tenant_risk_audit_plan|base_plan__id", "ods_risk_audit_plan|_id", "租户侧方案引用企业侧方案模板"]
+        ],
+        "conflict": "与 ods_risk_audit_plan 同义双表：企业侧无前缀、租户侧以 tenant_ 前缀区分"
+      },
+      {
+        "name": "租户风险审查方案细表模型",
+        "kind": "table",
+        "sourceName": "ods_tenant_risk_audit_plan_risk_item",
+        "comment": "风险审查方案细表-租户侧：租户侧方案下的风险项（审查条件/处置建议/等级）明细",
+        "domain": "风险审查域",
+        "conf": "high",
+        "fields": [
+          ["_master_id", "关联id（方案主表）", "BIGINT"],
+          ["_index", "排序字段", "INT"],
+          ["code", "风险项编码", "VARCHAR"],
+          ["name", "风险项名称", "VARCHAR"],
+          ["condition", "审查条件", "VARCHAR"],
+          ["condition_pe", "审查条件PE", "VARCHAR"],
+          ["status", "开关", "TINYINT"],
+          ["suggestion", "处置建议", "VARCHAR"],
+          ["source_item_code", "来源风险项编码", "VARCHAR"],
+          ["level_name", "风险等级名称", "VARCHAR"],
+          ["level_color", "风险等级颜色", "VARCHAR"],
+          ["group_name", "风险分组名称", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_tenant_risk_audit_plan_risk_item|_master_id", "ods_tenant_risk_audit_plan|_id", "细表通过 _master_id 挂到方案主表"]
+        ]
+      },
+      {
+        "name": "承包合同模型",
+        "kind": "table",
+        "sourceName": "ods_income_contract",
+        "comment": "承包合同登记：收入侧（承包）合同主数据，含甲乙方、金额、税率、工期、签章、归档等要素",
+        "domain": "收入合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["code", "编码", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["party_a_name", "甲方名称", "VARCHAR"],
+          ["party_a_type", "甲方类型", "VARCHAR"],
+          ["party_b_name", "乙方名称", "VARCHAR"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excluded_amount", "不含税合同金额", "DECIMAL"],
+          ["tax_ratio", "税率", "DECIMAL"],
+          ["changed_tax_included_amount", "变更后合同金额", "DECIMAL"],
+          ["changed_tax_included_amount_total", "历史补充协议+主合同的合同金额", "DECIMAL"],
+          ["reserved_amount", "暂列金额", "DECIMAL"],
+          ["has_advance_payment", "是否有预付款", "TINYINT"],
+          ["advance_payment_ratio", "预付款比例", "DECIMAL"],
+          ["signed_date", "签约日期", "DATETIME"],
+          ["starting_date", "合同开始日期", "DATETIME"],
+          ["completion_date", "合同竣工日期", "DATETIME"],
+          ["duration_day", "合同工期（天）", "INT"],
+          ["income_contract_type_name", "合同分类名称", "VARCHAR"],
+          ["contract_price_form_name", "合同价格形式", "VARCHAR"],
+          ["consortium_flag", "联合承包", "TINYINT"],
+          ["origin_contract__id", "原始合同id（补充协议来源）", "BIGINT"],
+          ["archive_state_name", "归档状态", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_income_contract|_id", "ods_income_contract_review|origin_contract__id", "承包合同评审通过 origin_contract__id 关联主合同"],
+          ["ods_income_contract|contract_review_info__id", "ods_income_contract_review|_id", "合同登记引用其评审单信息"],
+          ["ods_income_contract|origin_contract__id", "ods_income_contract|_id", "补充协议与主合同的自关联"]
+        ],
+        "conflict": "同字段 tax_excluded_amount 在本表注释为“不含税合同金额”，在支出类合同表中注释为“无税合同金额”，语义相同但表述不一致"
+      },
+      {
+        "name": "承包合同评审模型",
+        "kind": "table",
+        "sourceName": "ods_income_contract_review",
+        "comment": "承包合同评审：合同评审单，含评审日期、AI审查报告、招标/谈判资料与风险批注",
+        "domain": "收入合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["code", "编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["origin_contract__id", "原始合同id", "BIGINT"],
+          ["review_date", "评审日期", "DATETIME"],
+          ["last_review_date", "最近评审日期", "DATETIME"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["ai_audit_report_id", "审查报告id", "BIGINT"],
+          ["risk_comment_detail", "风险批注", "VARCHAR"],
+          ["bid_doc", "招标文件", "VARCHAR"],
+          ["bid_clarification_letter", "招标澄清函", "VARCHAR"],
+          ["negotiation_record", "谈判记录", "VARCHAR"],
+          ["income_contract_type_name", "合同分类名称", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_income_contract_review|origin_contract__id", "ods_income_contract|_id", "评审单关联被评审的承包合同"]
+        ]
+      },
+      {
+        "name": "投标评审模型",
+        "kind": "table",
+        "sourceName": "ods_bid_review",
+        "comment": "投标评审：投标阶段对招标文件与投标条件的评审单，含招标条款、担保、标占比、毛利测算等",
+        "domain": "投标管理域",
+        "conf": "high",
+        "fields": [
+          ["name", "工程名称", "VARCHAR"],
+          ["code", "单据编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["bid_code", "招标编号", "VARCHAR"],
+          ["bid_doc_info_bid_doc", "招标文件", "VARCHAR"],
+          ["bid_doc_info_plan_start_date", "计划开工日期", "DATETIME"],
+          ["bid_doc_info_plan_duration", "计划工期（天）", "INT"],
+          ["bid_doc_info_provisional_sum", "暂列金额", "DECIMAL"],
+          ["bid_doc_info_evaluation", "暂估价", "DECIMAL"],
+          ["bid_doc_info_project_bidding_control_price", "项目招标控制价（元）", "DECIMAL"],
+          ["bid_doc_info_advance_charge_ratio", "预付款比例", "DECIMAL"],
+          ["bid_doc_info_performance_guarantee_ratio", "履约保函比例", "DECIMAL"],
+          ["margin_rate", "测算毛利率", "DECIMAL"],
+          ["pre_revenue_rate", "预收益率", "DECIMAL"],
+          ["technical_ratio", "技术标占比", "INT"],
+          ["economics_ratio", "经济标占比", "INT"],
+          ["business_ratio", "商务标占比", "INT"],
+          ["project_investment", "项目投资额", "DECIMAL"],
+          ["is_consortium_project", "是否联合体项目", "TINYINT"],
+          ["relation_bill_code", "关联单据code（占项/资格预审）", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_bid_review|relation_bill_id", "ods_std_bid_review|relation_bill_id", "两表均通过 relation_bill 关联占项/资格预审单据"]
+        ],
+        "conflict": "表注释为“投标评审”，但字段（bid_doc_info_* 招标条款）与 ods_std_bid_review“招标文件评审”高度重复，两表命名与业务边界易混淆"
+      },
+      {
+        "name": "招标文件评审模型",
+        "kind": "table",
+        "sourceName": "ods_std_bid_review",
+        "comment": "招标文件评审：标准（std）招标文件评审单，字段与投标评审高度同构，另含评审结果、放弃投标、跟踪负责人等",
+        "domain": "投标管理域",
+        "conf": "high",
+        "fields": [
+          ["name", "工程名称", "VARCHAR"],
+          ["code", "单据编码", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["bid_code", "招标编号", "VARCHAR"],
+          ["bid_doc_info_bid_doc", "招标文件", "VARCHAR"],
+          ["bid_doc_info_plan_duration", "计划工期（天）", "INT"],
+          ["bid_doc_info_provisional_sum", "暂列金额", "DECIMAL"],
+          ["bid_doc_info_project_bidding_control_price", "项目招标控制价（元）", "DECIMAL"],
+          ["margin_rate", "测算毛利率", "DECIMAL"],
+          ["pre_revenue_rate", "预收益率", "DECIMAL"],
+          ["eval_item_result_name", "评审结果名称", "VARCHAR"],
+          ["is_bid_abandoned", "是否放弃投标", "TINYINT"],
+          ["abandon_bid_reason", "放弃投标原因", "VARCHAR"],
+          ["bidding_agency", "招标代理机构", "VARCHAR"],
+          ["project_info_track_principal", "跟踪负责人", "VARCHAR"],
+          ["is_consortium_project", "是否联合体项目", "TINYINT"],
+          ["relation_bill_code", "关联单据code（占项/资格预审）", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_std_bid_review|relation_bill_id", "ods_bid_review|relation_bill_id", "通过关联单据（占项/资格预审）与投标评审对齐同一招标标的"]
+        ],
+        "conflict": "与 ods_bid_review 字段大面积重复，std_ 前缀含义（标准）未在注释中说明；技术/经济/商务标占比在两表中分别为 INT 与 DECIMAL 类型"
+      },
+      {
+        "name": "专业分包合同模型",
+        "kind": "table",
+        "sourceName": "ods_professional_contract",
+        "comment": "专业分包合同：支出侧专业分包合同，含合同分类、集采框架、合约规划管控、累计变更与签约率提示字段",
+        "domain": "支出合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["contract_category_name", "合同分类名称", "VARCHAR"],
+          ["party_b_name", "乙方名称", "VARCHAR"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excluded_amount", "无税合同金额", "DECIMAL"],
+          ["tax_included_after_complement_amount", "变更后含税合同金额", "DECIMAL"],
+          ["tax_included_complement_amount_rate", "累计变更比例", "DECIMAL"],
+          ["cost_amount", "计成本金额", "DECIMAL"],
+          ["tender_amount", "中标金额", "DECIMAL"],
+          ["signed_total_tax_amount", "已签支出合同总金额", "DECIMAL"],
+          ["unsigned_total_tax_amount", "可签支出合同总金额", "DECIMAL"],
+          ["signed_total_tax_amount_ratio", "支出合同已签率(%)", "DECIMAL"],
+          ["proportion_of_labor_cost", "人工费占比(%)", "DECIMAL"],
+          ["warranty", "质保金", "DECIMAL"],
+          ["contracted_area", "承包面积", "DECIMAL"],
+          ["is_final_settled", "是否做了最终结算", "TINYINT"],
+          ["framework_info_name", "集采框架合同名称", "VARCHAR"],
+          ["ragion_province", "省", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_professional_contract|income_contract__id", "ods_income_contract|_id", "支出合同引用关联的收入（施工）合同"],
+          ["ods_professional_contract|origin_contract__id", "ods_professional_contract|_id", "补充协议与主合同自关联"],
+          ["ods_professional_contract|contract_code", "ods_labor_contract|contract_code", "与劳务分包等支出合同共用 contract_code 体系，跨表比对签约额"]
+        ],
+        "conflict": "ragion_* 系列字段为 region 拼写错误，同结构出现在 4 张支出合同表中"
+      },
+      {
+        "name": "劳务分包合同模型",
+        "kind": "table",
+        "sourceName": "ods_labor_contract",
+        "comment": "劳务分包合同：支出侧劳务分包合同，含劳务队伍（队长/规模/评价）与班组信息，其余合同要素与专业分包同构",
+        "domain": "支出合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["contract_category_name", "合同分类名称", "VARCHAR"],
+          ["party_b_name", "乙方名称", "VARCHAR"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excluded_amount", "无税合同金额", "DECIMAL"],
+          ["tax_included_after_complement_amount", "变更后含税合同金额", "DECIMAL"],
+          ["signed_total_tax_amount", "已签支出合同总金额", "DECIMAL"],
+          ["signed_total_tax_amount_ratio", "支出合同已签率(%)", "DECIMAL"],
+          ["proportion_of_labor_cost", "人工费占比(%)", "DECIMAL"],
+          ["team_info_name", "劳务队伍名称", "VARCHAR"],
+          ["team_info_captain", "队长姓名", "VARCHAR"],
+          ["team_info_worker_size", "队伍规模", "VARCHAR"],
+          ["team_info_evaluation", "评价等级", "VARCHAR"],
+          ["group_info_leader_name", "班组长名称", "VARCHAR"],
+          ["is_final_settled", "是否做了最终结算", "TINYINT"]
+        ],
+        "joins": [
+          ["ods_labor_contract|income_contract__id", "ods_income_contract|_id", "劳务分包合同引用关联的收入（施工）合同"],
+          ["ods_labor_contract|origin_contract__id", "ods_labor_contract|_id", "补充协议与主合同自关联"]
+        ],
+        "conflict": "与 ods_professional_contract 除队伍/班组字段外结构基本相同；ragion_* 拼写错误同样存在"
+      },
+      {
+        "name": "机械设备租赁合同模型",
+        "kind": "table",
+        "sourceName": "ods_equipment_lease_contract",
+        "comment": "机械设备租赁合同：设备租赁类支出合同，含计费方式、台班时长、月租计费、临租/行政车辆标识",
+        "domain": "支出合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["party_b_name", "乙方名称", "VARCHAR"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excluded_amount", "无税合同金额", "DECIMAL"],
+          ["charge_type", "计费方式", "VARCHAR"],
+          ["lease_type", "租赁方式", "VARCHAR"],
+          ["work_time", "台班时长", "DECIMAL"],
+          ["monthly_charge_type", "月租计费方式", "VARCHAR"],
+          ["is_short_time_rental_contract", "是否临租合同", "TINYINT"],
+          ["is_rent_administrative_car", "是否租赁行政车辆", "TINYINT"],
+          ["min_rent_start_date", "最小启租日期", "DATETIME"],
+          ["signed_total_tax_amount", "已签支出合同总金额", "DECIMAL"],
+          ["tender_amount", "中标金额", "DECIMAL"]
+        ],
+        "joins": [
+          ["ods_equipment_lease_contract|income_contract__id", "ods_income_contract|_id", "设备租赁合同引用关联的收入（施工）合同"],
+          ["ods_equipment_lease_contract|origin_contract__id", "ods_equipment_lease_contract|_id", "补充协议与主合同自关联"]
+        ],
+        "conflict": "同表内 tax_excluded_amount 注释“无税合同金额”与 ods_income_contract 的“不含税合同金额”表述不一致"
+      },
+      {
+        "name": "材料采购合同模型",
+        "kind": "table",
+        "sourceName": "ods_material_procurement_contract",
+        "comment": "材料采购合同：物资采购类支出合同，含材料分类/规格、采购方式、商砼小票、运杂费与采购计划引用",
+        "domain": "支出合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["contract_category_name", "合同分类名称", "VARCHAR"],
+          ["party_b_name", "乙方名称", "VARCHAR"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excluded_amount", "无税合同金额", "DECIMAL"],
+          ["material_category_name", "材料名称", "VARCHAR"],
+          ["material_category_specification", "规格型号", "VARCHAR"],
+          ["material_category_unit", "单位", "VARCHAR"],
+          ["material_category_origin_type", "材料类型", "VARCHAR"],
+          ["procure_type_name", "采购方式名称", "VARCHAR"],
+          ["settlement_mode_name", "结算方式名称", "VARCHAR"],
+          ["use_concrete", "商砼是否应用商砼小票", "TINYINT"],
+          ["is_open_freight", "是否开启运费服务", "TINYINT"],
+          ["freight_tax_rate", "运杂费税率", "DECIMAL"],
+          ["is_procurement_plan", "材料明细是否参考采购计划", "TINYINT"],
+          ["contract_purchase_plan_type", "合同采购计划类型", "VARCHAR"]
+        ],
+        "joins": [
+          ["ods_material_procurement_contract|income_contract__id", "ods_income_contract|_id", "材料采购合同引用关联的收入（施工）合同"],
+          ["ods_material_procurement_contract|origin_contract__id", "ods_material_procurement_contract|_id", "补充协议与主合同自关联"]
+        ]
+      },
+      {
+        "name": "周转材料租赁合同模型",
+        "kind": "table",
+        "sourceName": "ods_material_lease_contract",
+        "comment": "周转材料租赁合同：周转材租赁类支出合同，含计费方式、内外租类型、结算方式与周转材进场单引用",
+        "domain": "支出合同域",
+        "conf": "high",
+        "fields": [
+          ["name", "合同名称", "VARCHAR"],
+          ["contract_code", "合同编号", "VARCHAR"],
+          ["bill_state", "单据状态", "VARCHAR"],
+          ["party_b_name", "乙方名称", "VARCHAR"],
+          ["tax_included_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excluded_amount", "无税合同金额", "DECIMAL"],
+          ["charge_type", "计费方式", "VARCHAR"],
+          ["monthly_charge_type", "月租计费方式", "VARCHAR"],
+          ["in_out_lease_type_name", "内外租类型名称", "VARCHAR"],
+          ["settlement_type_name", "结算方式名称", "VARCHAR"],
+          ["contract_change_type", "补充协议变更类别", "VARCHAR"],
+          ["material_turnover_circulation_ins_ids", "周转材进场单id集合", "VARCHAR"],
+          ["sync_to_material", "同步到物料", "TINYINT"],
+          ["signed_total_tax_amount", "已签支出合同总金额", "DECIMAL"]
+        ],
+        "joins": [
+          ["ods_material_lease_contract|income_contract__id", "ods_income_contract|_id", "周转材租赁合同引用关联的收入（施工）合同"],
+          ["ods_material_lease_contract|origin_contract__id", "ods_material_lease_contract|_id", "补充协议与主合同自关联"]
+        ]
+      },
+      {
+        "name": "流程履约健康视图",
+        "kind": "view",
+        "sourceName": "视图.sql 第1段（ads_whdqhj_process_taskflow_v 联查）",
+        "comment": "基于流程任务流、清单记录与组织维度计算项目流程履约健康状态（按期/延期）的查询 SQL，原文件未命名",
+        "domain": "项目履约域",
+        "conf": "mid",
+        "fields": [
+          ["inventory_record_id", "清单记录ID", "BIGINT"],
+          ["start_time", "流程开始时间", "DATETIME"],
+          ["end_time", "流程结束时间", "DATETIME"],
+          ["duration_in_millis", "流程持续时间", "BIGINT"],
+          ["interval_days", "间隔天数", "INT"],
+          ["state_name", "状态", "VARCHAR"],
+          ["health_good", "是否健康（按期完成/正常进行=1）", "INT"],
+          ["health_bad", "是否不健康（延期=1）", "INT"],
+          ["health_total", "健康统计基数（恒为1）", "INT"],
+          ["dept_id", "项目组织ID", "BIGINT"],
+          ["dept_name", "项目组织名称（优先简称）", "VARCHAR"],
+          ["major_dept_name", "责任部门名称", "VARCHAR"],
+          ["flow_stage_name", "阶段名称", "VARCHAR"],
+          ["org_type", "组织类型", "VARCHAR"]
+        ],
+        "joins": [
+          ["ads_whdqhj_process_taskflow_v|inventory_record_id", "ads_whdqhj_process_inventory_record_v|_id", "任务流按清单记录ID关联清单记录"],
+          ["ads_whdqhj_process_taskflow_v|dept_id", "dim.dim_public_org_v|org_id", "按组织ID关联公共组织维度表取名称/类型"]
+        ]
+      },
+      {
+        "name": "市场经营阶段漏斗视图",
+        "kind": "view",
+        "sourceName": "视图.sql 第2段（ads_market_*_metrics/d_details 联合）",
+        "comment": "将信息跟踪→资审入围→招标文件评审→投标→投标文件评审→中标→新签合同各阶段汇总与明细拼接为经营漏斗的查询 SQL，原文件未命名",
+        "domain": "市场经营域",
+        "conf": "mid",
+        "fields": [
+          ["company_name", "公司名称", "VARCHAR"],
+          ["tracking_year", "跟踪年份", "INT"],
+          ["stage_type", "阶段类型（信息跟踪/资审入围/招标文件评审/投标/投标文件评审/中标/新签合同）", "VARCHAR"],
+          ["tracking_count", "跟踪项目数", "BIGINT"],
+          ["stage_count", "阶段总数", "BIGINT"],
+          ["stage_pass_count", "阶段通过数", "BIGINT"],
+          ["project_name", "项目名称", "VARCHAR"],
+          ["project_category_name", "工程类别名称", "VARCHAR"],
+          ["tracking_date", "开始跟踪日期", "DATETIME"],
+          ["tracking_date_latest", "最新跟踪日期", "DATETIME"],
+          ["progress", "所处阶段", "VARCHAR"],
+          ["progress_latest", "最新阶段", "VARCHAR"],
+          ["total_investment_rmb", "投资总额_人民币", "DECIMAL"],
+          ["tax_included_amou_rmb", "投标价_人民币", "DECIMAL"],
+          ["province", "省份", "VARCHAR"]
+        ],
+        "joins": [
+          ["ads_market_project_information_tracking_details_d_a|tracking_id", "ads_market_bid_summary_details_d_a|tracking_id", "各阶段明细表按 tracking_id 与跟踪明细关联"],
+          ["ads_market_project_information_tracking_details_d_a|tracking_org_id", "ads.ads_public_dynamic_org_d_a|org_id", "按跟踪组织ID关联动态组织表取公司层级"],
+          ["ads.ads_public_dynamic_org_d_a|company_id", "dim.dim_public_org_v|org_id", "按公司ID关联公共组织维度表取公司名称"]
+        ],
+        "conflict": "中标/新签合同两段均复用 ads_market_bid_summary_metrics_d_a，仅以 stage_type 常量区分，口径易混淆"
+      },
+      {
+        "name": "业主计量报量视图",
+        "kind": "view",
+        "sourceName": "视图.sql 第3段（ads_income_report_owner_quantity_details_d_a 联查）",
+        "comment": "业主计量报量批复明细（含报出/批复金额、多币种、文档信息）的查询 SQL，原文件未命名",
+        "domain": "收入计量域",
+        "conf": "mid",
+        "fields": [
+          ["contract_code", "合同编码", "VARCHAR"],
+          ["contract_name", "合同名称", "VARCHAR"],
+          ["statistic_year", "统计年度", "INT"],
+          ["statistic_month", "统计月份", "INT"],
+          ["offered_tax_incl_amount", "报出含税金额", "DECIMAL"],
+          ["approved_tax_incl_amount", "批复含税金额", "DECIMAL"],
+          ["approved_tax_excl_amount", "批复不含税金额", "DECIMAL"],
+          ["approve_days", "批复天数", "INT"],
+          ["construction_progress", "施工进度", "VARCHAR"],
+          ["doc_effective", "文档生效标志", "TINYINT"],
+          ["approved_tax_incl_amount_rmb", "批复含税金额_人民币", "DECIMAL"],
+          ["fore_currency_amount", "外币金额", "DECIMAL"],
+          ["isoverseas", "是否国外", "TINYINT"],
+          ["province", "省份", "VARCHAR"]
+        ],
+        "joins": [
+          ["ads_income_report_owner_quantity_details_d_a|report_owner_quantity_id", "dws_cost.dws_t_consanguinity_ods_dwd_id_map_v|f_dwd_model_rec_id", "经血缘ID映射表回溯 ODS 源单记录"],
+          ["ads_income_report_owner_quantity_details_d_a|project_org_id", "ads.ads_public_dynamic_org_d_a|org_id", "按项目组织ID关联动态组织表取公司/上级组织"]
+        ]
+      },
+      {
+        "name": "施工合同明细视图",
+        "kind": "view",
+        "sourceName": "视图.sql 第4段（ads_income_construction_contract_details_d_a 联查）",
+        "comment": "施工合同明细（含合同金额分档 contract_scale、多币种、工期与履约状态）的查询 SQL，原文件未命名",
+        "domain": "收入合同域",
+        "conf": "mid",
+        "fields": [
+          ["contract_code", "合同编码", "VARCHAR"],
+          ["contract_name", "合同名称", "VARCHAR"],
+          ["party_a_name", "甲方名称", "VARCHAR"],
+          ["tax_incl_amount", "含税合同金额", "DECIMAL"],
+          ["tax_excl_amount", "不含税合同金额", "DECIMAL"],
+          ["contract_scale", "合同规模分档（1亿以下/1-5亿/5-10亿/10亿以上）", "VARCHAR"],
+          ["sign_date", "签约日期", "DATETIME"],
+          ["contract_state", "合同状态", "VARCHAR"],
+          ["plan_end", "计划竣工日期", "DATETIME"],
+          ["actual_end", "实际竣工日期", "DATETIME"],
+          ["tax_incl_amount_rmb", "含税合同金额_人民币", "DECIMAL"],
+          ["budget_amount", "预算金额", "DECIMAL"],
+          ["complete_status", "完工状态", "VARCHAR"],
+          ["province", "省份", "VARCHAR"]
+        ],
+        "joins": [
+          ["ads_income_construction_contract_details_d_a|project_id", "ads.ads_public_dynamic_org_d_a|project_id", "按项目ID关联动态组织表取公司层级"]
+        ]
+      },
+      {
+        "name": "材料调价认价视图",
+        "kind": "view",
+        "sourceName": "视图.sql 第5段（dws_cost.dws_material_price_bill_v 联查）",
+        "comment": "材料调价认价单明细（报出/批复金额、认价类型、甲乙方）联查合同期次明细的查询 SQL，原文件未命名",
+        "domain": "成本域",
+        "conf": "mid",
+        "fields": [
+          ["contract_id", "合同编号", "BIGINT"],
+          ["contract_code", "合同编码", "VARCHAR"],
+          ["contract_name", "合同名称", "VARCHAR"],
+          ["dept_name", "项目部门名称", "VARCHAR"],
+          ["report_status", "报出状态", "VARCHAR"],
+          ["report_time", "报出时间", "DATETIME"],
+          ["approve_status", "批复状态", "VARCHAR"],
+          ["approve_date", "批复日期", "DATETIME"],
+          ["report_amt", "报出金额", "DECIMAL"],
+          ["approve_amt", "批复金额", "DECIMAL"],
+          ["bill_code", "单据编码", "VARCHAR"],
+          ["bill_status", "单据状态（对应文档生效标志）", "VARCHAR"],
+          ["recognize_price_type_name", "认价类型名称", "VARCHAR"],
+          ["contract_employer_name", "合同发包人名称", "VARCHAR"],
+          ["contract_contractor_name", "合同承包人名称", "VARCHAR"]
+        ],
+        "joins": [
+          ["dws_cost.dws_material_price_bill_v|contract_info_id", "dws_cost.dws_income_contract_term_detail_v|id", "认价单按合同期次ID关联合同明细取合同编码/名称"]
+        ]
+      },
+      {
+        "name": "项目月度综合指标视图",
+        "kind": "view",
+        "sourceName": "视图.sql 第6段（ads_comprehensive_project_month_metrics_d_a 取最新月）",
+        "comment": "按项目取最新月份的综合经营指标（合同额、产值、报量确权、回款、工期进度等）的查询 SQL，原文件未命名",
+        "domain": "项目生产域",
+        "conf": "mid",
+        "fields": [
+          ["project_name", "项目名称", "VARCHAR"],
+          ["year", "统计年度（NF）", "INT"],
+          ["month", "统计月份（YF）", "INT"],
+          ["construct_status", "项目状态", "VARCHAR"],
+          ["is_construction", "是否在施", "TINYINT"],
+          ["contract_amount_sum", "合同金额开累", "DECIMAL"],
+          ["main_contract_amount_sum", "主合同签约金额开累", "DECIMAL"],
+          ["inner_output_value_amount_sum", "内完成产值开累", "DECIMAL"],
+          ["output_value_duration_rate", "产值工期进度/完成率", "DECIMAL"],
+          ["report_owner_approved_amount_sum", "业主报量批复金额开累", "DECIMAL"],
+          ["confirmation_rate", "确认率", "DECIMAL"],
+          ["confirmation_payment_rate", "确权回款率", "DECIMAL"],
+          ["no_collection_amount", "应收未收金额", "DECIMAL"],
+          ["invoice_amount_construct_sum", "开票金额开累", "DECIMAL"],
+          ["collection_amount_construct_sum", "回款金额开累", "DECIMAL"],
+          ["actual_duration_rate", "实际工期进度", "DECIMAL"],
+          ["complete_rate", "完成率（取产值工期进度）", "DECIMAL"]
+        ],
+        "joins": [
+          ["ads_comprehensive_project_month_metrics_d_a|project_id", "ads.ads_public_dynamic_org_d_a|project_id", "按项目ID关联动态组织表取公司层级"]
+        ],
+        "conflict": "complete_rate 与 output_value_duration_rate 同值双字段，注释不一致（完成率/产值工期进度）"
+      }
+    ],
+    "metrics": [
+      {
+        "name": "承包合同含税总额",
+        "content": "承包（收入）合同登记的含税合同金额合计，收入合同规模的基础度量",
+        "formula": "SUM(tax_included_amount)",
+        "boundModel": "承包合同模型",
+        "cycle": "月",
+        "dims": "维度：项目、部门、合同分类、签约月份；单位：元",
+        "conf": "high",
+        "termNames": ["含税合同金额"]
+      },
+      {
+        "name": "承包合同累计变更比例",
+        "content": "补充协议累计变更金额相对主合同金额的比例，反映合同变更强度",
+        "formula": "SUM(tax_included_complement_amount_rate) 或 SUM(changed_tax_included_amount_total - tax_included_amount) / SUM(tax_included_amount) × 100%",
+        "boundModel": "承包合同模型",
+        "cycle": "月",
+        "dims": "维度：项目、合同分类；单位：%",
+        "conf": "mid",
+        "termNames": ["变更后含税合同金额"]
+      },
+      {
+        "name": "支出合同已签率",
+        "content": "当前合同类型已签支出合同金额占可签总额的比率，表内已预计算字段，衡量签约进度",
+        "formula": "SUM(signed_total_tax_amount) / (SUM(signed_total_tax_amount) + SUM(unsigned_total_tax_amount)) × 100%",
+        "boundModel": "专业分包合同模型",
+        "cycle": "月",
+        "dims": "维度：项目、合同分类；单位：%",
+        "conf": "high",
+        "termNames": ["支出合同已签率"]
+      },
+      {
+        "name": "劳务人工费占比",
+        "content": "劳务分包合同的人工费占比，反映劳务成本结构",
+        "formula": "AVG(proportion_of_labor_cost)",
+        "boundModel": "劳务分包合同模型",
+        "cycle": "月",
+        "dims": "维度：项目、劳务队伍；单位：%",
+        "conf": "mid"
+      },
+      {
+        "name": "AI风险项命中率",
+        "content": "AI 合同风险审查结果中判定为有风险的记录占比，衡量审查方案的风险识别强度",
+        "formula": "SUM(CASE WHEN ai_risk_result_risk_result = 1 THEN 1 ELSE 0 END) / COUNT(*) × 100%",
+        "boundModel": "风险审查使用记录模型",
+        "cycle": "月",
+        "dims": "维度：风险等级、使用模块、租户；单位：%",
+        "conf": "high",
+        "termNames": ["风险项"]
+      },
+      {
+        "name": "经营阶段通过率",
+        "content": "市场经营漏斗中各阶段（资审入围/投标文件评审/中标/新签合同）通过数占阶段总数的比率",
+        "formula": "SUM(stage_pass_count) / SUM(stage_count) × 100%",
+        "boundModel": "市场经营阶段漏斗视图",
+        "cycle": "月",
+        "dims": "维度：公司、阶段类型、年份；单位：%",
+        "conf": "mid"
+      },
+      {
+        "name": "流程履约健康率",
+        "content": "流程任务流中按期完成/正常进行的占比，衡量项目流程履约健康度",
+        "formula": "SUM(health_good) / SUM(health_total) × 100%",
+        "boundModel": "流程履约健康视图",
+        "cycle": "月",
+        "dims": "维度：项目组织、责任部门、阶段；单位：%",
+        "conf": "high"
+      },
+      {
+        "name": "计量批复率",
+        "content": "业主计量报量中批复含税金额占报出含税金额的比率，衡量业主确权效率",
+        "formula": "SUM(approved_tax_incl_amount) / SUM(offered_tax_incl_amount) × 100%",
+        "boundModel": "业主计量报量视图",
+        "cycle": "月",
+        "dims": "维度：项目、合同、统计月份；单位：%",
+        "conf": "high"
+      },
+      {
+        "name": "确权回款率",
+        "content": "项目综合指标中的确权回款率，反映批复确权后实际回款水平",
+        "formula": "AVG(confirmation_payment_rate)",
+        "boundModel": "项目月度综合指标视图",
+        "cycle": "月",
+        "dims": "维度：项目、公司、月份；单位：%",
+        "conf": "mid"
+      },
+      {
+        "name": "调价批复率",
+        "content": "材料调价认价单批复金额占报出金额的比率，衡量材料调价审批通过情况",
+        "formula": "SUM(approve_amt) / SUM(report_amt) × 100%",
+        "boundModel": "材料调价认价视图",
+        "cycle": "月",
+        "dims": "维度：项目部门、认价类型、批复月份；单位：%",
+        "conf": "mid"
+      }
+    ],
+    "terms": [
+      {
+        "name": "含税合同金额",
+        "def": "合同签约价格中包含增值税的金额口径；收入侧承包合同与支出侧各类分包/采购/租赁合同通用，常与不含税金额、税率成组出现",
+        "conf": "high",
+        "mountFields": [
+          "承包合同模型|tax_included_amount",
+          "专业分包合同模型|tax_included_amount",
+          "劳务分包合同模型|tax_included_amount",
+          "机械设备租赁合同模型|tax_included_amount",
+          "材料采购合同模型|tax_included_amount",
+          "周转材料租赁合同模型|tax_included_amount"
+        ]
+      },
+      {
+        "name": "暂列金额",
+        "def": "招标及合同中预留的、用于施工中可能发生的工程变更等不确定支出的金额，投标评审与承包合同中均需登记",
+        "conf": "high",
+        "mountFields": [
+          "投标评审模型|bid_doc_info_provisional_sum",
+          "招标文件评审模型|bid_doc_info_provisional_sum",
+          "承包合同模型|reserved_amount"
+        ]
+      },
+      {
+        "name": "变更后含税合同金额",
+        "def": "主合同含税金额加上补充协议累计变更后的当前有效合同金额，合同履约与结算的金额基准",
+        "conf": "high",
+        "mountFields": [
+          "承包合同模型|changed_tax_included_amount",
+          "专业分包合同模型|tax_included_after_complement_amount",
+          "劳务分包合同模型|tax_included_after_complement_amount"
+        ]
+      },
+      {
+        "name": "支出合同已签率",
+        "def": "某合同类型下已签约支出合同总金额占可签约总额的百分比，由系统按累计签约额自动计算并提示",
+        "conf": "high",
+        "mountFields": [
+          "专业分包合同模型|signed_total_tax_amount_ratio",
+          "劳务分包合同模型|signed_total_tax_amount_ratio"
+        ]
+      },
+      {
+        "name": "风险项",
+        "def": "合同 AI 风险审查方案中定义的单条审查风险条目（含审查条件、风险等级、处置建议），识别任务按风险项输出是否有风险及 AI 推理结论",
+        "conf": "high",
+        "mountFields": [
+          "租户风险审查方案细表模型|code",
+          "风险审查使用记录模型|ai_risk_result_risk_code"
+        ]
+      },
+      {
+        "name": "联合体承包",
+        "def": "两个及以上单位共同作为承包方签订同一合同的承包模式，需登记联合体协议、分工及履约主体",
+        "conf": "high",
+        "mountFields": [
+          "承包合同模型|consortium_flag",
+          "投标评审模型|is_consortium_project",
+          "招标文件评审模型|is_consortium_project"
+        ]
+      },
+      {
+        "name": "台班",
+        "def": "机械设备租赁的计费时间单位（一般每台班约 8 小时），设备租赁合同按台班时长与计费方式计算租金",
+        "conf": "mid",
+        "mountFields": [
+          "机械设备租赁合同模型|work_time"
+        ]
+      }
+    ]
+  }
+}

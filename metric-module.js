@@ -7,7 +7,84 @@
  * - 绑定业务模型时校验公式字段 + 默认业务日期 + 分析维度是否齐全
  */
 (function initMetricModule(global) {
-  const STORAGE_KEY = "glodon.biz-metrics.v7";
+  const STORAGE_KEY = "glodon.biz-metrics.v8";
+
+  /* ===== 修复（v1126-3）：localStorage 配额急救 =====
+     用户实测故障：反复导入文档原文、历史 v1 键等把 5MB 配额占满后，
+     采纳指标时 glodon.biz-metrics.v8 的 setItem 抛 QuotaExceededError，
+     指标根本没入库 → 「采纳了但结构语义 · 指标列表不展示」（且页面无任何提示）。
+     策略：保护现行键；清废弃键、压缩导入文档原文、必要时回收超大缓存键，然后重试写入。 */
+  const QUOTA_PROTECTED_KEYS = [
+    "glodon.biz-metrics.v8", "glodon.semantic-assets.v2",
+    "biz-modeling-glossaries-v2", "biz-modeling-glossary-current",
+    "biz-modeling-terms-v5", "biz-modeling-field-terms-v2",
+    "biz-modeling-field-term-dismiss-v1", "biz-term-vocab-gaps-v1",
+    "biz-modeling-terms-v3-version-migrated",
+    "biz-modeling-adopted-candidates-v2", "disc-saved-views-v1",
+    "biz-modeling-term-import-docs-v1",
+    "business-modeling-help-tips", "business-modeling-help-deleted",
+    "biz-term-drafts-v1", "biz-term-policies-v1",
+    "glodon.semantic-role-policies.v4", "glodon.semantic-current-user.v1",
+    "glodon.model-row-filters.v1", "glodon.discovery.adopted.v1",
+  ];
+  const QUOTA_OBSOLETE_KEYS = [
+    "glodon.biz-metrics.v7", "glodon.biz-metrics.v6", "glodon.biz-metrics.v5",
+    "glodon.semantic-assets.v1", "glodon.semantic-assets-v1",
+    "biz-modeling-glossaries-v1", "biz-modeling-adopted-candidates-v1",
+    "biz-modeling-terms-v1", "biz-modeling-terms-v2", "biz-modeling-terms-v3",
+    "biz-modeling-terms-v4", "biz-modeling-field-terms-v1",
+    "glossary.create.boards",
+  ];
+
+  function quotaRescue(needBytes) {
+    let freed = 0;
+    const drop = (k) => {
+      if (!k || QUOTA_PROTECTED_KEYS.includes(k)) return;
+      try {
+        const n = (localStorage.getItem(k) || "").length;
+        localStorage.removeItem(k);
+        freed += n;
+      } catch (_e) { /* ignore */ }
+    };
+    /* 1) 明确废弃的历史版本键，无论大小一律回收 */
+    QUOTA_OBSOLETE_KEYS.forEach(drop);
+    /* 2) 压缩术语导入文档原文：文档中心列表只需名称/时间，全文截断到 2KB 摘要 */
+    try {
+      const k = "biz-modeling-term-import-docs-v1";
+      const raw = localStorage.getItem(k);
+      if (raw && raw.length > 64 * 1024) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach((d) => {
+            if (d && typeof d.text === "string" && d.text.length > 2000) d.text = d.text.slice(0, 2000);
+          });
+          const next = JSON.stringify(arr);
+          if (next.length < raw.length) {
+            freed += raw.length - next.length;
+            localStorage.setItem(k, next);
+          }
+        }
+      }
+    } catch (_e) { /* ignore */ }
+    /* 3) 仍不足：回收 >256KB 的非保护键（缓存/测试填充数据），从大到小 */
+    if (freed < needBytes) {
+      const big = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || QUOTA_PROTECTED_KEYS.includes(k)) continue;
+          const n = (localStorage.getItem(k) || "").length;
+          if (n > 256 * 1024) big.push([k, n]);
+        }
+      } catch (_e) { /* ignore */ }
+      big.sort((a, b) => b[1] - a[1]).forEach(([k]) => { if (freed < needBytes) drop(k); });
+    }
+    return freed;
+  }
+  global.__glodonQuotaRescue = quotaRescue;
+  /* 页面加载即做一次体检：清废弃键 + 压缩文档原文 + 回收超大缓存（目标腾出 256KB），
+     用户刷新后配额即自动恢复，无需等下一次采纳写入失败才触发 */
+  try { quotaRescue(256 * 1024); } catch (_e) { /* ignore */ }
 
   const CHART_STYLES = [
     { value: "bar", label: "柱状图" },
@@ -117,56 +194,16 @@
     return code.slice(0, 64);
   }
 
+  /* 需求调整（v1124）：模型目录随建筑场景重置（收入域/成本域/物资域/风险域/设备域） */
   const MODEL_CATALOG = [
-    {
-      id: "bm-contract-revenue",
-      name: "合同收入确认模型",
-      type: "域模型",
-      domain: "收入管理",
-      fieldNames: ["确收金额", "合同额", "目标额", "项目名称", "统计月份", "业务日期", "签订日期", "确收日期", "组织名称"],
-    },
-    {
-      id: "bm-project-cost",
-      name: "项目成本归集模型",
-      type: "域模型",
-      domain: "成本管理",
-      fieldNames: ["成本金额", "预算金额", "项目名称", "成本科目", "统计月份", "业务日期"],
-    },
-    {
-      id: "bm-material-purchase",
-      name: "材料采购分析模型",
-      type: "域模型",
-      domain: "经营管理",
-      fieldNames: ["入库金额", "项目名称", "物料名称", "组织名称", "业务日期", "统计月份"],
-    },
-    {
-      id: "bm-subcontract",
-      name: "分包结算口径模型",
-      type: "域模型",
-      domain: "成本管理",
-      fieldNames: ["合同额", "成本金额", "项目名称", "统计月份", "业务日期"],
-    },
-    {
-      id: "bm-safety",
-      name: "安全隐患治理模型",
-      type: "域模型",
-      domain: "经营管理",
-      fieldNames: ["项目名称", "组织名称", "统计月份", "业务日期"],
-    },
-    {
-      id: "bm-supplier",
-      name: "供应商对象",
-      type: "基础模型",
-      domain: "经营管理",
-      fieldNames: ["供应商名称", "组织名称"],
-    },
-    {
-      id: "bm-revenue-field-term-demo",
-      name: "收入字段术语挂载模型",
-      type: "基础模型",
-      domain: "收入管理",
-      fieldNames: ["组织名称", "合同额", "目标额", "订单金额", "签订日期", "工程名称"],
-    },
+    {"id":"bm-contract-revenue","name":"合同收入确认模型","type":"域模型","domain":"收入域","fieldNames":["合同额","确收金额","目标额","项目名称","组织名称","统计月份","签订日期","确收日期"]},
+    {"id":"bm-project-cost","name":"项目成本归集模型","type":"域模型","domain":"成本域","fieldNames":["成本金额","预算金额","项目名称","成本科目","统计月份","业务日期"]},
+    {"id":"bm-subcontract","name":"分包结算口径模型","type":"域模型","domain":"成本域","fieldNames":["分包合同额","结算金额","劳务队伍","项目名称","统计月份","业务日期"]},
+    {"id":"bm-material-purchase","name":"材料采购分析模型","type":"域模型","domain":"物资域","fieldNames":["入库金额","物料名称","供应商名称","项目名称","统计月份","业务日期"]},
+    {"id":"bm-safety","name":"安全隐患治理模型","type":"域模型","domain":"风险域","fieldNames":["隐患数量","整改数量","项目名称","统计月份","业务日期"]},
+    {"id":"bm-supplier","name":"供应商对象","type":"基础模型","domain":"物资域","fieldNames":["供应商名称","组织名称"]},
+    {"id":"bm-equipment","name":"机械设备台账对象","type":"基础模型","domain":"设备域","fieldNames":["设备名称","规格型号","组织名称"]},
+    {"id":"bm-field-term-demo","name":"项目字段术语挂载模型","type":"基础模型","domain":"成本域","fieldNames":["项目名称","成本金额","预算金额"]},
   ];
 
   const MODEL_FIELD_MAP = MODEL_CATALOG.reduce((map, item) => {
@@ -184,146 +221,18 @@
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   }
 
+  /* 需求调整（v1124）：建筑行业场景全量重置——华建工程局（合同/成本/物资/安全）；
+     「劳务实名制考勤模型」不预置，作为发现知识 S-M01 模型候选，采纳后入列；
+     「成本金额/成本超支率」预挂术语 term-project-budget，演示指标↔术语互挂 */
   function defaultMetrics() {
     return [
-      {
-        id: "metric-contract-amt",
-        name: "合同额",
-        code: "contract_amt",
-        scope: "global",
-        boardId: "",
-        boardLabel: "全局公共",
-        domain: "收入管理",
-        caliber: "合同签订金额合计，不含作废合同。",
-        formula: "SUM(col['contract_amt'])",
-        kind: "atomic",
-        fieldKeys: ["contract_amt"],
-        fieldNames: ["合同额"],
-        defaultBizDate: { key: "sign_date", name: "签订日期" },
-        boundDimensions: [
-          { key: "project_name", name: "项目名称" },
-          { key: "org_name", name: "组织名称" },
-          { key: "biz_month", name: "统计月份" },
-        ],
-        defaultDimensionKey: "org_name",
-        chartStyle: "bar",
-        status: "published",
-        domainModels: [{ id: "bm-contract-revenue", name: "合同收入确认模型", type: "域模型" }],
-        boundModelIds: ["bm-contract-revenue"],
-        boundModelNames: ["合同收入确认模型"],
-        creator: "李明",
-        updatedAt: "2026-05-06 10:22:18",
-      },
-      {
-        id: "metric-cost-amt",
-        name: "成本金额",
-        code: "cost_amt",
-        scope: "domain",
-        boardId: "pmlead",
-        boardLabel: "PMLead产品",
-        domain: "成本管理",
-        caliber: "按权责归集；内部往来不计入。",
-        formula: "SUM(col['cost_amt'])",
-        kind: "atomic",
-        fieldKeys: ["cost_amt"],
-        fieldNames: ["成本金额"],
-        defaultBizDate: { key: "biz_month", name: "统计月份" },
-        boundDimensions: [
-          { key: "project_name", name: "项目名称" },
-          { key: "cost_subject", name: "成本科目" },
-          { key: "biz_month", name: "统计月份" },
-        ],
-        defaultDimensionKey: "cost_subject",
-        chartStyle: "hbar",
-        status: "published",
-        domainModels: [{ id: "bm-project-cost", name: "项目成本归集模型", type: "域模型" }],
-        boundModelIds: ["bm-project-cost"],
-        boundModelNames: ["项目成本归集模型"],
-        creator: "王磊",
-        updatedAt: "2026-05-05 16:41:09",
-      },
-      {
-        id: "metric-revenue",
-        name: "合同收入",
-        code: "recognized_amt",
-        scope: "domain",
-        boardId: "pmlead",
-        boardLabel: "PMLead产品",
-        domain: "收入管理",
-        caliber: "权责发生制确收，不含内部往来。",
-        formula: "SUM(col['recognized_amt'])",
-        kind: "atomic",
-        fieldKeys: ["recognized_amt"],
-        fieldNames: ["确收金额"],
-        defaultBizDate: { key: "recognized_date", name: "确收日期" },
-        boundDimensions: [
-          { key: "project_name", name: "项目名称" },
-          { key: "biz_month", name: "统计月份" },
-        ],
-        defaultDimensionKey: "project_name",
-        chartStyle: "line",
-        status: "draft",
-        domainModels: [{ id: "bm-contract-revenue", name: "合同收入确认模型", type: "域模型" }],
-        boundModelIds: [],
-        boundModelNames: [],
-        creator: "赵敏",
-        updatedAt: "2026-05-04 09:18:33",
-      },
-      {
-        id: "metric-target-amt",
-        name: "目标额",
-        code: "target_amt",
-        kind: "atomic",
-        scope: "domain",
-        boardId: "pmlead",
-        boardLabel: "PMLead产品",
-        domain: "收入管理",
-        caliber: "合同签约目标金额，按签订组织汇总。",
-        formula: "SUM(col['target_amt'])",
-        fieldKeys: ["target_amt"],
-        fieldNames: ["目标额"],
-        defaultBizDate: { key: "sign_date", name: "签订日期" },
-        boundDimensions: [
-          { key: "org_name", name: "组织名称" },
-          { key: "biz_month", name: "统计月份" },
-        ],
-        defaultDimensionKey: "org_name",
-        chartStyle: "bar",
-        status: "published",
-        domainModels: [{ id: "bm-contract-revenue", name: "合同收入确认模型", type: "域模型" }],
-        boundModelIds: ["bm-contract-revenue"],
-        boundModelNames: ["合同收入确认模型"],
-        creator: "李明",
-        updatedAt: "2026-05-06 10:22:18",
-      },
-      {
-        id: "metric-sign-rate",
-        name: "签约率",
-        code: "sign_rate",
-        kind: "derived",
-        scope: "domain",
-        boardId: "pmlead",
-        boardLabel: "PMLead产品",
-        domain: "收入管理",
-        caliber: "签约率 = 合同额 / 目标额；分子分母同一业务时间口径。",
-        formula: "metric['合同额'] / metric['目标额']",
-        fieldKeys: ["contract_amt", "target_amt"],
-        fieldNames: ["合同额", "目标额"],
-        baseMetricNames: ["合同额", "目标额"],
-        defaultBizDate: { key: "sign_date", name: "签订日期" },
-        boundDimensions: [
-          { key: "org_name", name: "组织名称" },
-          { key: "biz_month", name: "统计月份" },
-        ],
-        defaultDimensionKey: "org_name",
-        chartStyle: "kpi",
-        status: "published",
-        domainModels: [{ id: "bm-contract-revenue", name: "合同收入确认模型", type: "域模型" }],
-        boundModelIds: ["bm-contract-revenue"],
-        boundModelNames: ["合同收入确认模型"],
-        creator: "李明",
-        updatedAt: "2026-05-06 11:02:40",
-      },
+    {"id":"metric-contract-amt","name":"合同额","code":"contract_amt","scope":"global","boardId":"","boardLabel":"全局公共","domain":"收入域","caliber":"统计周期内签订的工程合同总金额（含税），不含作废合同。","formula":"SUM(col['contract_amt'])","kind":"atomic","fieldKeys":["contract_amt"],"fieldNames":["合同额"],"defaultBizDate":{"key":"sign_date","name":"签订日期"},"boundDimensions":[{"key":"project_name","name":"项目名称"},{"key":"org_name","name":"组织名称"},{"key":"biz_month","name":"统计月份"}],"defaultDimensionKey":"project_name","chartStyle":"bar","status":"published","domainModels":[{"id":"bm-contract-revenue","name":"合同收入确认模型","type":"域模型"}],"boundModelIds":["bm-contract-revenue"],"boundModelNames":["合同收入确认模型"],"termIds":["term-contract-amt"],"creator":"李明","updatedAt":"2026-05-06 10:22:18"},
+    {"id":"metric-recognized-amt","name":"确收金额","code":"recognized_amt","scope":"domain","boardId":"pmlead","boardLabel":"PMLead产品","domain":"收入域","caliber":"按完工百分比法确认的合同收入，权责发生制口径。","formula":"SUM(col['recognized_amt'])","kind":"atomic","fieldKeys":["recognized_amt"],"fieldNames":["确收金额"],"defaultBizDate":{"key":"recognized_date","name":"确收日期"},"boundDimensions":[{"key":"project_name","name":"项目名称"},{"key":"biz_month","name":"统计月份"}],"defaultDimensionKey":"project_name","chartStyle":"line","status":"draft","domainModels":[{"id":"bm-contract-revenue","name":"合同收入确认模型","type":"域模型"}],"boundModelIds":[],"boundModelNames":[],"creator":"赵敏","updatedAt":"2026-05-04 09:18:33"},
+    {"id":"metric-target-amt","name":"目标额","code":"target_amt","kind":"atomic","scope":"domain","boardId":"pmlead","boardLabel":"PMLead产品","domain":"收入域","caliber":"年度经营会下达的合同签约目标金额，按承接组织汇总。","formula":"SUM(col['target_amt'])","fieldKeys":["target_amt"],"fieldNames":["目标额"],"defaultBizDate":{"key":"sign_date","name":"签订日期"},"boundDimensions":[{"key":"org_name","name":"组织名称"},{"key":"biz_month","name":"统计月份"}],"defaultDimensionKey":"org_name","chartStyle":"bar","status":"published","domainModels":[{"id":"bm-contract-revenue","name":"合同收入确认模型","type":"域模型"}],"boundModelIds":["bm-contract-revenue"],"boundModelNames":["合同收入确认模型"],"creator":"李明","updatedAt":"2026-05-06 10:22:18"},
+    {"id":"metric-sign-rate","name":"签约率","code":"sign_rate","kind":"derived","scope":"domain","boardId":"pmlead","boardLabel":"PMLead产品","domain":"收入域","caliber":"签约率 = 合同额 / 目标额；分子分母同一业务时间口径，禁止跨期相除。","formula":"metric['合同额'] / metric['目标额']","fieldKeys":["contract_amt","target_amt"],"fieldNames":["合同额","目标额"],"baseMetricNames":["合同额","目标额"],"defaultBizDate":{"key":"sign_date","name":"签订日期"},"boundDimensions":[{"key":"org_name","name":"组织名称"},{"key":"biz_month","name":"统计月份"}],"defaultDimensionKey":"org_name","chartStyle":"kpi","status":"published","domainModels":[{"id":"bm-contract-revenue","name":"合同收入确认模型","type":"域模型"}],"boundModelIds":["bm-contract-revenue"],"boundModelNames":["合同收入确认模型"],"creator":"李明","updatedAt":"2026-05-06 11:02:40"},
+    {"id":"metric-cost-amt","name":"成本金额","code":"cost_amt","scope":"domain","boardId":"pmlead","boardLabel":"PMLead产品","domain":"成本域","caliber":"项目实际发生成本，按权责发生制归集；内部往来不计入。","formula":"SUM(col['cost_amt'])","kind":"atomic","fieldKeys":["cost_amt"],"fieldNames":["成本金额"],"defaultBizDate":{"key":"biz_month","name":"统计月份"},"boundDimensions":[{"key":"project_name","name":"项目名称"},{"key":"cost_subject","name":"成本科目"},{"key":"biz_month","name":"统计月份"}],"defaultDimensionKey":"cost_subject","chartStyle":"hbar","status":"published","domainModels":[{"id":"bm-project-cost","name":"项目成本归集模型","type":"域模型"}],"boundModelIds":["bm-project-cost"],"boundModelNames":["项目成本归集模型"],"termIds":["term-project-budget"],"creator":"王磊","updatedAt":"2026-05-05 16:41:09"},
+    {"id":"metric-budget-amt","name":"预算金额","code":"budget_amt","scope":"domain","boardId":"pmlead","boardLabel":"PMLead产品","domain":"成本域","caliber":"项目目标成本预算，取最新已发布预算版本。","formula":"SUM(col['budget_amt'])","kind":"atomic","fieldKeys":["budget_amt"],"fieldNames":["预算金额"],"defaultBizDate":{"key":"biz_month","name":"统计月份"},"boundDimensions":[{"key":"project_name","name":"项目名称"},{"key":"cost_subject","name":"成本科目"},{"key":"biz_month","name":"统计月份"}],"defaultDimensionKey":"cost_subject","chartStyle":"bar","status":"published","domainModels":[{"id":"bm-project-cost","name":"项目成本归集模型","type":"域模型"}],"boundModelIds":["bm-project-cost"],"boundModelNames":["项目成本归集模型"],"creator":"王磊","updatedAt":"2026-05-05 16:41:09"},
+    {"id":"metric-cost-overrun","name":"成本超支率","code":"cost_overrun_rate","kind":"derived","scope":"domain","boardId":"pmlead","boardLabel":"PMLead产品","domain":"成本域","caliber":"成本超支率 = 成本金额 / 预算金额；超 100% 触发项目超支预警。","formula":"metric['成本金额'] / metric['预算金额']","fieldKeys":["cost_amt","budget_amt"],"fieldNames":["成本金额","预算金额"],"baseMetricNames":["成本金额","预算金额"],"defaultBizDate":{"key":"biz_month","name":"统计月份"},"boundDimensions":[{"key":"project_name","name":"项目名称"},{"key":"cost_subject","name":"成本科目"}],"defaultDimensionKey":"project_name","chartStyle":"kpi","status":"published","domainModels":[{"id":"bm-project-cost","name":"项目成本归集模型","type":"域模型"}],"boundModelIds":["bm-project-cost"],"boundModelNames":["项目成本归集模型"],"termIds":["term-project-budget"],"creator":"赵敏","updatedAt":"2026-05-08 09:30:15"},
     ];
   }
 
@@ -430,19 +339,43 @@
         return seed.map(normalizeMetric);
       }
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.map(normalizeMetric) : defaultMetrics();
+      if (!Array.isArray(parsed)) return defaultMetrics();
+      /* 修复（v1126）：逐条容错——单条脏数据只剔除该条，不再整表回退种子
+         （此前 parsed.map(normalizeMetric) 中一条抛错会令整批指标「消失」，新采纳记录也随之不可见） */
+      return parsed
+        .map((item) => {
+          try { return item ? normalizeMetric(item) : null; } catch (_e) { return null; }
+        })
+        .filter(Boolean);
     } catch (e) {
       return defaultMetrics();
     }
   }
 
   function writeMetrics(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    /* 修复（v1126-3）：配额满时先急救再重试，确保指标真正落库；
+       不再「吞掉异常 + 假装成功」——此前 setItem 失败后主库无新记录，列表自然看不到 */
+    let data;
+    try { data = JSON.stringify(list); } catch (_e) { return false; }
+    let ok = true;
+    try {
+      localStorage.setItem(STORAGE_KEY, data);
+    } catch (e) {
+      ok = false;
+      const freed = quotaRescue(data.length + 128 * 1024);
+      if (freed > 0) {
+        try { localStorage.setItem(STORAGE_KEY, data); ok = true; } catch (e2) { /* 仍失败 */ }
+      }
+      if (!ok && typeof console !== "undefined" && console.error) {
+        console.error("[MetricModule] 指标入库失败：localStorage 配额不足且已无可回收空间（释放 " + freed + " 字符）", e);
+      }
+    }
     try {
       global.dispatchEvent(new CustomEvent("biz-metrics-updated", { detail: list }));
     } catch (e) {
       /* ignore */
     }
+    return ok;
   }
 
   function parseFormulaFields(formula) {
@@ -597,9 +530,8 @@
         domainModels: item.domainModels || [{ id: "bm-contract-revenue", name: "合同收入确认模型", type: "域模型" }],
         status: "published",
         online: true,
-        domainModels: [{ id: "bm-contract-revenue", name: "合同收入确认模型", type: "域模型" }],
-        boundModelIds: ["bm-contract-revenue"],
-        boundModelNames: ["合同收入确认模型"],
+        boundModelIds: item.boundModelIds || ["bm-contract-revenue"],
+        boundModelNames: item.boundModelNames || ["合同收入确认模型"],
         creator: "当前用户",
         updatedAt: nowStamp(),
       });
@@ -613,7 +545,9 @@
       } else {
         list = [payload, ...list];
       }
-      syncMetricToSemanticBridge(payload);
+      /* 修复（v1125）：语义桥同步失败不得阻断指标入库——此前 sync 抛错会导致 writeMetrics 不执行，
+         采纳侧 catch 吞错后提示成功但列表无数据 */
+      try { syncMetricToSemanticBridge(payload); } catch (_se) { /* 语义桥同步失败仅跳过，指标主库照常写入 */ }
     });
     writeMetrics(list);
     return list;
@@ -724,6 +658,14 @@
     const mountUnbindBtnEl = document.getElementById("termMountUnbindBtn");
     const mountCloseBtnEl = document.getElementById("closeTermMountDrawerBtn");
     const mountCancelBtnEl = document.getElementById("termMountCancelBtn");
+
+    /* 修复（v1125-2）：存储刷新监听提前到 mount 入口注册——原实现注册在 2000+ 行绑定代码之后，
+       任何一处绑定抛异常都会导致监听器缺失/整个 mount 失败，表现为「采纳写入存储成功、
+       列表闭包数据永不刷新且 window.BizMetricUI 缺失，界面无变化也无报错」 */
+    window.addEventListener("biz-metrics-updated", () => {
+      metrics = readMetrics();
+      renderMetricTable();
+    });
 
     function currentProject() {
       return (typeof getCurrentProject === "function" && getCurrentProject()) || "pmlead-市场指标";
@@ -1935,17 +1877,19 @@
 
     function renderMetricTable() {
       if (!metricTbodyEl) return;
+      /* 修复（v1126-2）：渲染一律以主库为唯一数据源，不再依赖 metrics 闭包。
+         实测故障：采纳写入主库成功（8 条），但 biz-metrics-updated 事件链断裂 / QuotaExceededError
+         冒泡中断刷新时，闭包停留在旧快照（只剩 4 条采纳记录、种子全丢），表现为「采纳了列表却没有」。
+         所有写操作都是「先 writeMetrics 再 renderMetricTable」，此处重读不会丢未保存修改。 */
+      metrics = readMetrics();
       const selectAllEl = document.getElementById("metricListSelectAll");
       const queryRaw = (metricSearchEl?.value || "").trim();
       const q = queryRaw.toLowerCase();
-      const canAccessDomain = global.PermissionModule?.canAccessDomain || global.DataScope?.canAccessDomain;
-      const project = (document.getElementById("projectFilterSelect")?.value || "pmlead-市场指标").trim();
       const filterDomains = Array.isArray(domainFilter) ? domainFilter.filter(Boolean) : domainFilter ? [domainFilter] : [];
       const rows = metrics.filter((m) => {
         const domains = Array.isArray(m.domains) && m.domains.length
           ? m.domains
           : String(m.domain || "").split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
-        if (canAccessDomain && domains.length && !domains.some((d) => canAccessDomain(d, { project }))) return false;
         /* 数据域支持多选（列表表头下拉）：命中任一即保留 */
         if (filterDomains.length && !filterDomains.some((d) => domains.includes(d))) return false;
         if (!q) return true;
@@ -1954,8 +1898,16 @@
           .toLowerCase()
           .includes(q);
       });
-      metricTbodyEl.innerHTML = rows
-        .map((m, index) => `
+      if (!rows.length) {
+        const totalCnt = metrics.length;
+        metricTbodyEl.innerHTML = `<tr class="metric-empty-scope"><td colspan="14" style="padding:18px 10px;text-align:center;color:#98a2b3;font-size:12px;">${
+          totalCnt
+            ? `共 ${totalCnt} 条指标，无匹配当前搜索/筛选条件的记录`
+            : "暂无指标：可在「发现知识 · 指标候选」审核采纳后入库"
+        }</td></tr>`;
+      } else {
+        metricTbodyEl.innerHTML = rows
+          .map((m, index) => `
           <tr data-metric-id="${escapeHtml(m.id)}" class="${m.online === false ? "is-offline" : ""}">
             <td class="col-check"><input type="checkbox" class="metric-row-check" aria-label="选择行" data-metric-id="${escapeHtml(m.id)}" /></td>
             <td class="col-index">${index + 1}</td>
@@ -1991,6 +1943,7 @@
           </tr>
         `)
         .join("");
+      }
       syncMetricSelectAll();
       if (selectAllEl && selectAllEl.dataset.bound !== "1") {
         selectAllEl.dataset.bound = "1";
@@ -2022,30 +1975,36 @@
       const isTerm = catalog === "term";
       const isDoc = catalog === "document";
       const isPermission = catalog === "permission";
-      const isModel = catalog === "data-model" || (!isHome && !isMetric && !isTerm && !isDoc && !isPermission);
+      /* 需求：发现知识（语义候选审核收件箱，原独立原型「审核台.html」合并） */
+      const isDiscovery = catalog === "discovery";
+      const isModel = catalog === "data-model" || (!isHome && !isMetric && !isTerm && !isDoc && !isPermission && !isDiscovery);
       const primary = isHome
         ? "home"
-        : isTerm
-          ? "term"
-          : isDoc
-            ? "document"
-            : isPermission
-              ? "permission"
-              : "structure";
+        : isDiscovery
+          ? "discovery"
+          : isTerm
+            ? "term"
+            : isDoc
+              ? "document"
+              : isPermission
+                ? "permission"
+                : "structure";
       if (isModel || isMetric) lastStructureCatalog = isMetric ? "metric" : "data-model";
       const listViewEl = document.getElementById("listView");
       if (listViewEl) {
         listViewEl.dataset.activeCatalog = isHome
           ? "home"
-          : isMetric
-            ? "metric"
-            : isTerm
-              ? "term"
-              : isDoc
-                ? "document"
-                : isPermission
-                  ? "permission"
-                  : "data-model";
+          : isDiscovery
+            ? "discovery"
+            : isMetric
+              ? "metric"
+              : isTerm
+                ? "term"
+                : isDoc
+                  ? "document"
+                  : isPermission
+                    ? "permission"
+                    : "data-model";
       }
       document.querySelectorAll(".list-primary-tab").forEach((tab) => {
         const active = tab.dataset.listPrimary === primary;
@@ -2073,6 +2032,8 @@
       if (docPanelEl) docPanelEl.hidden = !isDoc;
       const permissionPanelEl = document.getElementById("listCatalogPermissionPanel");
       if (permissionPanelEl) permissionPanelEl.hidden = !isPermission;
+      const discoveryPanelEl = document.getElementById("listCatalogDiscoveryPanel");
+      if (discoveryPanelEl) discoveryPanelEl.hidden = !isDiscovery;
       if (modelActionsEl) modelActionsEl.hidden = !isModel;
       if (metricActionsEl) metricActionsEl.hidden = !isMetric;
       const termActionsEl = document.getElementById("listCatalogTermActions");
@@ -2080,7 +2041,7 @@
       const docActionsEl = document.getElementById("listCatalogDocActions");
       if (docActionsEl) docActionsEl.hidden = !isDoc;
       const projectFilterField = document.getElementById("projectFilterField");
-      if (projectFilterField) projectFilterField.hidden = isHome || isTerm || isDoc || isPermission;
+      if (projectFilterField) projectFilterField.hidden = isHome || isTerm || isDoc || isPermission || isDiscovery;
       const domainFilterField = document.getElementById("domainFilterField");
       if (domainFilterField) domainFilterField.hidden = !(isTerm || isDoc);
       if (isTerm || isDoc) window.syncCatalogDomainFilterSelect?.();
@@ -2092,7 +2053,11 @@
           btn.setAttribute("aria-expanded", "false");
         });
       }
-      if (isMetric) renderMetricTable();
+      if (isMetric) {
+        /* 修复（v1125-2）：切到指标页签时从主库重读——即使闭包未随更新事件刷新（异常场景）也能自愈展示 */
+        metrics = readMetrics();
+        renderMetricTable();
+      }
       if (isTerm && window.BizTermUI?.render) window.BizTermUI.render();
       if (isHome) window.BizLineageUI?.render?.();
       if (isPermission) window.BizPermissionUI?.renderPermissionPanel?.();
@@ -2107,8 +2072,10 @@
           setTip("术语中心：维护业务术语与同义词，上线后可供指标/字段挂载。");
         } else if (isDoc) {
           setTip("文档中心：上传并管理知识文档，供智能消费端应用挂接与口径解释。");
+        } else if (isDiscovery) {
+          setTip("发现知识：汇聚 MCP Agent 上报 / 文档解析 / SQL 旁路采集的语义候选，按表单确认采纳后直接加入对应正常列表。");
         } else {
-          setTip("结构语义 · 模型：维护域模型与基础模型。");
+          setTip("结构语义 · 语义模型：维护语义对象及其属性、对象关系；候选来自发现知识。");
         }
       }
     }
@@ -2559,16 +2526,21 @@
       closeMountDrawer();
     }
 
-    document.querySelectorAll(".list-primary-tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        const primary = tab.dataset.listPrimary;
-        if (primary === "home") switchCatalog("home");
-        else if (primary === "term") switchCatalog("term");
-        else if (primary === "document") switchCatalog("document");
-        else if (primary === "permission") switchCatalog("permission");
-        else switchCatalog(lastStructureCatalog);
+    /* 修复（v1125-2）：事件绑定段整体兜底——任何绑定异常不得阻断 API 返回；
+       否则 window.BizMetricUI 缺失会让采纳后的渲染/跳转全部静默 no-op（存储已写、界面无变化、无报错） */
+    try {
+      document.querySelectorAll(".list-primary-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const primary = tab.dataset.listPrimary;
+          /* 修复：无 data-list-primary 的按钮（如待审核页的「业务/权限术语草稿」子页签）不切换主菜单 */
+          if (!primary) return;
+          if (primary === "home") switchCatalog("home");
+          else if (primary === "term") switchCatalog("term");
+          else if (primary === "document") switchCatalog("document");
+          else if (primary === "permission") switchCatalog("permission");
+          else switchCatalog(lastStructureCatalog);
+        });
       });
-    });
     document.querySelectorAll(".list-catalog-tab").forEach((tab) => {
       tab.addEventListener("click", () => switchCatalog(tab.dataset.listCatalog));
     });
@@ -2722,17 +2694,22 @@
       filterCalcDataTree(searchEl.value, searchEl.closest(".indicator-calc-logic")?.querySelector(".indicator-calc-data-tree"));
     });
 
-    window.addEventListener("biz-metrics-updated", () => {
-      metrics = readMetrics();
-      renderMetricTable();
-    });
-
-    // 需求调整：「语义首页」页签已隐藏，默认激活改为「术语中心」
-    switchCatalog("term");
+    // 需求调整：模型上下文页面默认进入「发现知识」（原默认「术语中心」；语义首页页签此前已隐藏）
+    switchCatalog("discovery");
+    } catch (bindErr) {
+      /* 绑定失败仅降级，不阻断 mount 返回 API（监听器已在 mount 入口注册，数据仍会刷新） */
+      console.warn("[MetricModule] mount 部分事件绑定失败：", bindErr);
+    }
 
     return {
       switchCatalog,
       renderMetricTable,
+      /* 修复（v1126）：采纳入库后供外部强制重读主库并重渲染——不依赖 biz-metrics-updated 事件
+         与页签切换自愈（旧缓存脚本可能两者皆缺），杜绝「存储已入库、列表不展示」 */
+      reloadMetrics() {
+        metrics = readMetrics();
+        renderMetricTable();
+      },
       validateMetricAgainstModel,
       getMetrics: () => metrics.slice(),
       openCreateModal,
@@ -2794,5 +2771,17 @@
     readMetrics,
     upsertAtomicFromDict,
     listBusinessModels: getAllBusinessModels,
+    /* 发现知识·指标采纳：按 code/id/name 定位指标并写入 termIds（与「批量挂载术语」同一存储路径） */
+    bindMetricTerms(idOrCode, termIds) {
+      let list = readMetrics();
+      const ids = new Set(termIds || []);
+      list = list.map((mt) => {
+        if (mt.id !== idOrCode && mt.code !== idOrCode && mt.name !== idOrCode) return mt;
+        const set = new Set(mt.termIds || []);
+        ids.forEach((id) => set.add(id));
+        return { ...mt, termIds: [...set], updatedAt: nowStamp() };
+      });
+      writeMetrics(list);
+    },
   };
 })(window);

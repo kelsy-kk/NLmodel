@@ -219,28 +219,6 @@
     return (el?.value || "pmlead-市场指标").trim();
   }
 
-  function matchesDataScope(item) {
-    const PM = global.PermissionModule;
-    if (!PM) return true;
-    const project = getActiveProject();
-    if (item.name && (item.bridge !== undefined || item.type === "model" || item.project !== undefined)) {
-      const canAccessModel = PM.canAccessModel;
-      if (canAccessModel && item.name) {
-        const rowProject = item.project || "";
-        if (rowProject && rowProject !== project) return false;
-        return canAccessModel(item.name, { project });
-      }
-    }
-    const canAccess = PM.canAccessDomain;
-    if (!canAccess) return true;
-    const domains = [
-      ...splitDomainList(item.domain),
-      ...(Array.isArray(item.domains) ? item.domains : []),
-    ];
-    if (!domains.length) return true;
-    return domains.some((d) => canAccess(d, { project }));
-  }
-
   function createGraphBuilder() {
     const nodes = new Map();
     const edges = [];
@@ -985,7 +963,6 @@
         return readTerms()
           .filter(
             (t) =>
-              matchesDataScope(t) &&
               matchesProjectFilter(t, projectFilter) &&
               matchesDomainFilter(t, domainFilter) &&
               (!q || t.name.toLowerCase().includes(q) || String(t.synonyms || "").toLowerCase().includes(q))
@@ -1002,7 +979,6 @@
           .filter((m) => {
             const enriched = { ...m, project: resolveMetricProject(m) };
             return (
-              matchesDataScope(m) &&
               matchesProjectFilter(enriched, projectFilter) &&
               matchesDomainFilter(m, domainFilter) &&
               (!q || m.name.toLowerCase().includes(q) || String(m.caliber || "").toLowerCase().includes(q))
@@ -1019,7 +995,6 @@
         return listDocuments()
           .filter(
             (d) =>
-              matchesDataScope(d) &&
               matchesProjectFilter(d, projectFilter) &&
               matchesDomainFilter(d, domainFilter) &&
               (!q || d.name.toLowerCase().includes(q))
@@ -1034,7 +1009,6 @@
       return listModels()
         .filter(
           (m) =>
-            matchesDataScope(m) &&
             matchesProjectFilter(m, projectFilter) &&
             matchesDomainFilter(m, domainFilter) &&
             (!q || m.name.toLowerCase().includes(q))

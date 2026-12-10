@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>语义候选审核工作台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#165DFF',
+            success: '#00B42A',
+            warn: '#FF7D00',
+            danger: '#F53F3F',
+            gray: {
+              100: '#F2F3F5',
+              200: '#E5E6EB',
+              500: '#86909C',
+              700: '#4E5969'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .drawer-mask {
+      background: rgba(0,0,0,0.45);
+    }
+    .tab-active {
+      border-bottom: 2px solid #165DFF;
+      color:#165DFF;
+      font-weight:500;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-700">
+  <div class="flex h-screen overflow-hidden">
+    <!-- 侧边导航 -->
+    <aside class="w-56 bg-white border-r border-gray-200 flex-shrink-0">
+      <div class="px-4 py-4 border-b border-gray-200">
+        <div class="text-lg font-bold text-gray-800">语义治理平台</div>
+      </div>
+      <nav class="p-3">
+        <div class="text-xs text-gray-500 mb-2 px-2">治理</div>
+        <div class="rounded bg-primary/10 text-primary px-3 py-2 flex items-center gap-2">
+          <i class="fa fa-inbox"></i> 候选审核收件箱
+        </div>
+        <div class="px-3 py-2 flex items-center gap-2 hover:bg-gray-100 rounded cursor-pointer">
+          <i class="fa fa-book"></i> 语义知识库
+        </div>
+        <div class="px-3 py-2 flex items-center gap-2 hover:bg-gray-100 rounded cursor-pointer">
+          <i class="fa fa-sitemap"></i> 语义图谱
+        </div>
+        <div class="px-3 py-2 flex items-center gap-2 hover:bg-gray-100 rounded cursor-pointer">
+          <i class="fa fa-cogs"></i> MCP&Skill管理
+        </div>
+      </nav>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 overflow-auto flex flex-col">
+      <!-- 顶部栏 -->
+      <header class="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-semibold">语义候选审核收件箱</h1>
+          <div class="text-xs text-gray-500 mt-1">来源：MCP Agent上报 / 文档解析 / SQL旁路采集</div>
+        </div>
+        <div class="flex gap-3">
+          <button id="batchPublishBtn" class="px-3 py-1.5 bg-success text-white rounded text-sm">批量发布版本</button>
+          <button class="px-3 py-1.5 border border-gray-200 rounded text-sm">导出</button>
+        </div>
+      </header>
+
+      <!-- 筛选区 -->
+      <div class="bg-white px-6 py-4 border-b border-gray-200">
+        <div class="flex flex-wrap gap-4 items-center">
+          <div class="flex items-center gap-2">
+            <label class="text-sm">知识库：</label>
+            <select class="border border-gray-200 rounded px-2 py-1 text-sm w-44">
+              <option>财务语义库</option>
+              <option>供应链语义库</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-sm">来源：</label>
+            <select class="border border-gray-200 rounded px-2 py-1 text-sm w-36">
+              <option>全部来源</option>
+              <option>MCP-Agent（产线coding）</option>
+              <option>文档解析</option>
+              <option>SQL旁路采集</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-sm">置信度：</label>
+            <select class="border border-gray-200 rounded px-2 py-1 text-sm w-32">
+              <option>全部</option>
+              <option>高置信 ≥0.8</option>
+              <option>中置信 0.5~0.8</option>
+              <option>低置信 <0.5</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-sm">状态：</label>
+            <select class="border border-gray-200 rounded px-2 py-1 text-sm w-32">
+              <option>待审核</option>
+              <option>已采纳</option>
+              <option>已驳回</option>
+            </select>
+          </div>
+          <div class="ml-auto">
+            <input placeholder="搜索术语/字段/表名" class="border border-gray-200 rounded px-2 py-1 text-sm w-56">
+          </div>
+        </div>
+      </div>
+
+      <!-- 实体Tab -->
+      <div class="bg-white px-6 border-b border-gray-200 flex gap-6 text-sm">
+        <div class="tab-active py-2.5 cursor-pointer" data-tab="term">术语候选 (12)</div>
+        <div class="py-2.5 text-gray-500 cursor-pointer hover:text-gray-700" data-tab="column">字段释义候选 (24)</div>
+        <div class="py-2.5 text-gray-500 cursor-pointer hover:text-gray-700" data-tab="relation">表关系候选 (8)</div>
+      </div>
+
+      <!-- 列表区 -->
+      <div class="flex-1 p-6 overflow-auto bg-gray-100">
+        <div class="bg-white rounded shadow-sm">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-100">
+              <tr class="text-left text-gray-700">
+                <th class="px-4 py-3 w-10"><input type="checkbox" class="batch-check"></th>
+                <th class="px-4 py-3">候选实体</th>
+                <th class="px-4 py-3">候选内容</th>
+                <th class="px-4 py-3">来源</th>
+                <th class="px-4 py-3">置信度</th>
+                <th class="px-4 py-3">关联资产</th>
+                <th class="px-4 py-3">版本</th>
+                <th class="px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <tr class="border-b border-gray-100 hover:bg-gray-50">
+                <td class="px-4 py-3"><input type="checkbox" class="row-check"></td>
+                <td class="px-4 py-3 font-medium">部门费用</td>
+                <td class="px-4 py-3 max-w-[260px] truncate">部门费用：各部门在周期内发生的所有运营类支出，包含差旅费、办公费，不含人工成本</td>
+                <td class="px-4 py-3"><span class="bg-primary/10 text-primary px-2 py-0.5 rounded text-xs">MCP-Agent</span></td>
+                <td class="px-4 py-3"><span class="text-success">0.92</span></td>
+                <td class="px-4 py-3">fact_cost（费用事实表）</td>
+                <td class="px-4 py-3">v2草稿</td>
+                <td class="px-4 py-3">
+                  <button class="viewBtn text-primary mr-2">查看</button>
+                  <button class="acceptBtn text-success mr-2">采纳</button>
+                  <button class="rejectBtn text-danger">驳回</button>
+                </td>
+              </tr>
+              <tr class="border-b border-gray-100 hover:bg-gray-50">
+                <td class="px-4 py-3"><input type="checkbox" class="row-check"></td>
+                <td class="px-4 py-3 font-medium">dept_name</td>
+                <td class="px-4 py-3 max-w-[260px] truncate">部门名称，财务核算口径，与组织架构主数据保持一致</td>
+                <td class="px-4 py-3"><span class="bg-warn/10 text-warn px-2 py-0.5 rounded text-xs">文档解析</span></td>
+                <td class="px-4 py-3"><span class="text-warn">0.71</span></td>
+                <td class="px-4 py-3">dim_dept.dept_name</td>
+                <td class="px-4 py-3">v2草稿</td>
+                <td class="px-4 py-3">
+                  <button class="viewBtn text-primary mr-2">查看</button>
+                  <button class="acceptBtn text-success mr-2">采纳</button>
+                  <button class="rejectBtn text-danger">驳回</button>
+                </td>
+              </tr>
+              <tr class="border-b border-gray-100 hover:bg-gray-50">
+                <td class="px-4 py-3"><input type="checkbox" class="row-check"></td>
+                <td class="px-4 py-3 font-medium">fact_cost ↔ dim_dept</td>
+                <td class="px-4 py-3 max-w-[260px] truncate">主子表关系：费用事实表关联部门维表，关联键 dept_id，一对多</td>
+                <td class="px-4 py-3"><span class="bg-gray-200 text-gray-700 px-2 py-0.5 rounded text-xs">SQL旁路</span></td>
+                <td class="px-4 py-3"><span class="text-warn">0.65</span></td>
+                <td class="px-4 py-3">fact_cost、dim_dept</td>
+                <td class="px-4 py-3">v2草稿</td>
+                <td class="px-4 py-3">
+                  <button class="viewBtn text-primary mr-2">查看</button>
+                  <button class="acceptBtn text-success mr-2">采纳</button>
+                  <button class="rejectBtn text-danger">驳回</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="px-4 py-3 border-t border-gray-100 flex justify-between items-center text-sm">
+            <div>已选 0 条 | 可批量采纳 / 单条按表单确认采纳</div>
+            <div class="flex gap-2">
+              <button class="px-2 py-1 border border-gray-200 rounded">上一页</button>
+              <span class="px-2">1 / 1</span>
+              <button class="px-2 py-1 border border-gray-200 rounded">下一页</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 详情抽屉（默认隐藏） -->
+  <div id="drawerMask" class="fixed inset-0 drawer-mask hidden z-40"></div>
+  <div id="detailDrawer" class="fixed right-0 top-0 h-full w-[620px] bg-white shadow-lg z-50 transform translate-x-full transition-all duration-200">
+    <div class="flex justify-between px-5 py-4 border-b border-gray-200">
+      <div class="font-semibold">候选详情 & 图谱预览</div>
+      <button id="closeDrawer" class="text-gray-500"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="p-5 overflow-y-auto h-[calc(100%-140px)]">
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">实体类型</div>
+        <div class="font-medium">业务术语</div>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">候选名称</div>
+        <input class="w-full border border-gray-200 rounded px-3 py-2 text-sm" value="部门费用">
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">同义词</div>
+        <input class="w-full border border-gray-200 rounded px-3 py-2 text-sm" value="运营费用、部门支出">
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">候选定义（可编辑）</div>
+        <textarea class="w-full border border-gray-200 rounded px-3 py-2 text-sm h-28">部门费用：各部门在周期内发生的所有运营类支出，包含差旅费、办公费，不含人工成本</textarea>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">关联资产</div>
+        <div class="px-3 py-2 bg-gray-100 rounded text-sm">fact_cost（费用事实表）、dept_id</div>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">原始来源信号</div>
+        <div class="px-3 py-2 bg-gray-100 rounded text-sm font-mono text-xs">MCP上报，来自Cursor Agent编码会话，原始SQL片段：select dept_name,sum(cost) from fact_cost group by dept_name</div>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">冲突检测</div>
+        <div class="text-success text-sm">✅ 无冲突</div>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">语义图谱预览</div>
+        <div class="border border-gray-200 rounded h-44 flex items-center justify-center text-gray-400">图谱画布（主子表/关联关系可视化）</div>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs text-gray-500 mb-1">审核备注</div>
+        <textarea class="w-full border border-gray-200 rounded px-3 py-2 text-sm h-16" placeholder="填写审核意见"></textarea>
+      </div>
+    </div>
+    <div class="absolute bottom-0 left-0 w-full border-t border-gray-200 px-5 py-3 flex justify-end gap-3 bg-white">
+      <button id="cancelDrawer" class="px-4 py-1.5 border border-gray-200 rounded text-sm">取消</button>
+      <button class="px-4 py-1.5 bg-success text-white rounded text-sm">采纳</button>
+      <button class="px-4 py-1.5 bg-danger text-white rounded text-sm">驳回</button>
+    </div>
+  </div>
+
+  <script>
+    const drawerMask = document.getElementById('drawerMask');
+    const detailDrawer = document.getElementById('detailDrawer');
+    const closeDrawer = document.getElementById('closeDrawer');
+    const cancelDrawer = document.getElementById('cancelDrawer');
+    const viewBtns = document.querySelectorAll('.viewBtn');
+
+    function openDrawer() {
+      drawerMask.classList.remove('hidden');
+      detailDrawer.classList.remove('translate-x-full');
+    }
+    function closeDrawerFn() {
+      drawerMask.classList.add('hidden');
+      detailDrawer.classList.add('translate-x-full');
+    }
+    viewBtns.forEach(btn=>{
+      btn.onclick = openDrawer;
+    })
+    closeDrawer.onclick = closeDrawerFn;
+    cancelDrawer.onclick = closeDrawerFn;
+    drawerMask.onclick = closeDrawerFn;
+
+    // Tab切换
+    const tabs = document.querySelectorAll('[data-tab]');
+    tabs.forEach(tab=>{
+      tab.onclick = ()=>{
+        tabs.forEach(t=>t.classList.remove('tab-active'));
+        tab.classList.add('tab-active');
+      }
+    })
+  </script>
+</body>
+</html>

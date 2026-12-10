@@ -4,8 +4,9 @@
 (function (global) {
   /* 需求：默认列表数据已固化，存储键升到 v4 —— 让已有环境也统一加载这份固定数据
      （v3 不再用于读取，旧的随机 seed 数据随即失效，避免刷新后又变成另一份随机数据） */
-  const STORAGE_KEY = "biz-modeling-terms-v4";
-  const FIELD_TERM_KEY = "biz-modeling-field-terms-v1";
+  /* 需求调整（v1124 建筑场景全量重置）：存储键 v4 → v5，旧环境（费用/合同/薪酬场景）存量术语直接失效，按建筑种子重建 */
+  const STORAGE_KEY = "biz-modeling-terms-v5";
+  const FIELD_TERM_KEY = "biz-modeling-field-terms-v2";
   const FIELD_TERM_DISMISS_KEY = "biz-modeling-field-term-dismiss-v1";
   const DEFAULT_PROJECT = "pmlead-市场指标";
 
@@ -35,167 +36,29 @@
   /* 需求：列表页数据固化 —— 默认数据固定写死（含父子层级示例），
      不再随机抽取，保证每次打开 / 刷新看到的都是同一份数据；
      用户后续的新建 / 编辑 / 挂载依旧写入 localStorage，刷新后仍然在 */
+  /* 需求调整（v1124）：建筑行业场景全量重置——华建工程局项目全周期（合同/成本/物资/安全）；
+     域对齐知识树（收入域/成本域/物资域/风险域），库归属对齐 DEFAULT_GLOSSARIES；
+     「合同额/项目预算/材料入库金额/安全隐患」供指标候选 termNames 互挂演示 */
   const DEFAULT_TERMS = [
-    {
-      id: "term-demo-month-a1",
-      name: "统计月-孙项A1",
-      parentTermId: "term-demo-month-a",
-      domains: ["收入管理"],
-      synonyms: "",
-      description: "树状层级示例",
-      online: true,
-      creator: "当前用户",
-      createdAt: "2026-10-28 17:03",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-month-b",
-      name: "统计月-子项B",
-      parentTermId: "term-demo-month",
-      domains: ["收入管理"],
-      synonyms: "",
-      description: "树状层级示例",
-      online: true,
-      creator: "当前用户",
-      createdAt: "2026-10-28 17:02",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-month-a",
-      name: "统计月-子项A",
-      parentTermId: "term-demo-month",
-      domains: ["收入管理"],
-      synonyms: "",
-      description: "树状层级示例",
-      online: true,
-      creator: "当前用户",
-      createdAt: "2026-10-28 17:01",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-month",
-      name: "统计月份",
-      parentTermId: "",
-      domains: ["收入管理"],
-      synonyms: "月份,账期",
-      description: "按月分组的时间维度",
-      online: true,
-      creator: "当前用户",
-      createdAt: "2026-10-28 16:43",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-contract-total",
-      name: "合同总销售额",
-      parentTermId: "",
-      domains: ["收入管理"],
-      synonyms: "合同销售额",
-      description: "合同金额合计，不含税口径",
-      online: true,
-      creator: "当前用户",
-      createdAt: "2026-10-28 16:43",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-east",
-      name: "华东区",
-      parentTermId: "",
-      domains: ["收入管理"],
-      synonyms: "华东地区",
-      description: "华东大区口径：上海(31)、江苏(32)、浙江(33)、安徽(34)",
-      online: true,
-      creator: "当前用户",
-      createdAt: "2026-10-28 16:43",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-target",
-      name: "目标额",
-      parentTermId: "",
-      domains: ["收入管理"],
-      synonyms: "签约目标, 目标金额",
-      description: "合同签约目标金额合计。",
-      online: true,
-      creator: "管理员",
-      createdAt: "2026-10-18 08:15",
-      project: DEFAULT_PROJECT,
-      modelNames: ["收入字段术语挂载模型"],
-      mounts: [],
-    },
-    {
-      id: "term-demo-contract-amount",
-      name: "合同额",
-      parentTermId: "",
-      domains: ["收入管理"],
-      synonyms: "合同金额, 签约额",
-      description: "统计周期内签订的合同总金额，按签订日期归属。",
-      online: true,
-      creator: "管理员",
-      createdAt: "2026-09-24 12:46",
-      project: DEFAULT_PROJECT,
-      modelNames: ["收入字段术语挂载模型"],
-      mounts: [],
-    },
-    {
-      id: "term-demo-sales-qty",
-      name: "销售量",
-      parentTermId: "",
-      domains: ["经营管理"],
-      synonyms: "销量, 销售数量",
-      description: "商品销售的总数量，通常按门店与产品种类汇总。",
-      online: true,
-      creator: "管理员",
-      createdAt: "2026-09-14 13:07",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-store-no",
-      name: "门店编号",
-      parentTermId: "",
-      domains: ["经营管理"],
-      synonyms: "门店ID, 店铺编号",
-      description: "门店唯一标识，用于关联区域与经营数据。",
-      online: false,
-      creator: "管理员",
-      createdAt: "2026-10-21 12:40",
-      project: DEFAULT_PROJECT,
-      modelNames: [],
-      mounts: [],
-    },
-    {
-      id: "term-demo-order-amount",
-      name: "订单金额",
-      parentTermId: "",
-      domains: ["收入管理"],
-      synonyms: "销售额, 营收",
-      description: "订单实际成交金额，可按区域、月份等维度聚合。",
-      online: true,
-      creator: "管理员",
-      createdAt: "2026-10-11 17:29",
-      project: DEFAULT_PROJECT,
-      modelNames: ["收入字段术语挂载模型"],
-      mounts: [],
-    },
+    {"id":"term-contract-amt","name":"合同额","parentTermId":"","domains":["收入域"],"glossaryId":"glossary-contract","synonyms":"合同金额, 签约额","description":"统计周期内签订的工程合同总金额（含税），不含作废与无效合同，按签订日期归属。","online":true,"creator":"李明","createdAt":"2026-09-24 12:46","project":"default","modelNames":["合同收入确认模型"],"mounts":[]},
+    {"id":"term-recognized-amt","name":"确收金额","parentTermId":"","domains":["收入域"],"glossaryId":"glossary-contract","synonyms":"合同收入, 已确认收入","description":"按完工百分比法确认的合同收入金额，权责发生制口径，不含内部往来。","online":true,"creator":"李明","createdAt":"2026-09-26 09:12","project":"default","modelNames":["合同收入确认模型"],"mounts":[]},
+    {"id":"term-target-amt","name":"目标额","parentTermId":"","domains":["收入域"],"glossaryId":"glossary-contract","synonyms":"签约目标, 经营目标","description":"年度经营会下达的合同签约目标金额，按承接组织分解。","online":true,"creator":"王丽","createdAt":"2026-10-08 15:30","project":"default","modelNames":[],"mounts":[]},
+    {"id":"term-cost-subject","name":"成本科目","parentTermId":"","domains":["成本域"],"glossaryId":"glossary-cost","synonyms":"成本科目体系","description":"建筑项目成本归集科目树，按人工费、材料费、机械费、分包费、间接费等一级科目归集。","online":true,"creator":"王磊","createdAt":"2026-09-12 10:20","project":"default","modelNames":["项目成本归集模型"],"mounts":[]},
+    {"id":"term-cost-labor","name":"人工费","parentTermId":"term-cost-subject","domains":["成本域"],"glossaryId":"glossary-cost","synonyms":"劳务费","description":"一线作业人员工资、奖金与劳务分包计价支出，树状层级示例（成本科目子项）。","online":true,"creator":"王磊","createdAt":"2026-09-12 10:22","project":"default","modelNames":[],"mounts":[]},
+    {"id":"term-cost-material","name":"材料费","parentTermId":"term-cost-subject","domains":["成本域"],"glossaryId":"glossary-cost","synonyms":"主材费,辅材费","description":"构成工程实体的材料采购与领用成本，含税到场价口径，树状层级示例（成本科目子项）。","online":true,"creator":"王磊","createdAt":"2026-09-12 10:24","project":"default","modelNames":[],"mounts":[]},
+    {"id":"term-cost-machine","name":"机械费","parentTermId":"term-cost-subject","domains":["成本域"],"glossaryId":"glossary-cost","synonyms":"台班费","description":"自有与租赁机械设备使用费，按台班数量乘以台班单价归集，树状层级示例（成本科目子项）。","online":true,"creator":"王磊","createdAt":"2026-09-12 10:26","project":"default","modelNames":[],"mounts":[]},
+    {"id":"term-project-budget","name":"项目预算","parentTermId":"","domains":["成本域"],"glossaryId":"glossary-cost","synonyms":"目标成本, 成本预算","description":"项目开工前编制的目标成本总额，按成本科目与期间分解，是成本超支预警的基准。","online":true,"creator":"赵敏","createdAt":"2026-10-15 14:08","project":"default","modelNames":["项目成本归集模型"],"mounts":[]},
+    {"id":"term-safety-civilized","name":"安全文明施工费","parentTermId":"","domains":["成本域"],"glossaryId":"glossary-cost","synonyms":"安全文明措施费","description":"施工现场安全防护与文明施工措施性投入，按合同额规定比例计取，专款专用不得挪用。","online":true,"creator":"赵敏","createdAt":"2026-10-18 16:40","project":"default","modelNames":["项目成本归集模型"],"mounts":[]},
+    {"id":"term-inbound-amt","name":"材料入库金额","parentTermId":"","domains":["物资域"],"glossaryId":"glossary-material","synonyms":"入库金额, 采购金额","description":"验收合格入库的材料金额合计，等于合格数量乘以含税单价，退货冲减当期。","online":true,"creator":"周倩","createdAt":"2026-10-20 11:26","project":"default","modelNames":["材料采购分析模型"],"mounts":[]},
+    {"id":"term-supplier-name","name":"供应商名称","parentTermId":"","domains":["物资域"],"glossaryId":"glossary-material","synonyms":"供方, 材料商","description":"与项目部签订采购合同的材料供应商全称，取自供应商主数据。","online":true,"creator":"周倩","createdAt":"2026-10-22 09:50","project":"default","modelNames":["供应商对象"],"mounts":[]},
+    {"id":"term-hazard","name":"安全隐患","parentTermId":"","domains":["风险域"],"glossaryId":"glossary-safety","synonyms":"质量隐患, 安全问题","description":"安全巡检与专项检查发现的不符合项，按一般/较大/重大分级，限期整改并闭环销项。","online":true,"creator":"刘洋","createdAt":"2026-10-25 17:05","project":"default","modelNames":["安全隐患治理模型"],"mounts":[]},
   ];
 
+  /* 需求调整（v1124）：字段挂载演示术语随建筑场景重置（收入域/成本域/物资域） */
   const FIELD_MOUNT_DEMO_TERMS = [
-    { name: "合同额", synonyms: "合同金额, 签约额", description: "统计周期内签订的合同总金额，按签订日期归属。", domain: "收入管理" },
-    { name: "目标额", synonyms: "签约目标, 目标金额", description: "合同签约目标金额合计。", domain: "收入管理" },
-    { name: "订单金额", synonyms: "销售额, 营收", description: "订单实际成交金额，可按区域、月份等维度聚合。", domain: "收入管理" },
+    {"name":"合同额","synonyms":"合同金额, 签约额","description":"统计周期内签订的工程合同总金额（含税）。","domain":"收入域"},
+    {"name":"项目预算","synonyms":"目标成本, 成本预算","description":"项目目标成本总额，超支预警基准。","domain":"成本域"},
+    {"name":"材料入库金额","synonyms":"入库金额, 采购金额","description":"验收合格入库的材料金额合计。","domain":"物资域"},
   ];
 
   function escapeHtml(value) {
@@ -293,7 +156,7 @@
 
   function normalizeTerm(item, fallbackDomains = [], project = DEFAULT_PROJECT) {
     const domains = termDomainList(item);
-    const resolved = domains.length ? domains : [fallbackDomains[0] || "收入管理"];
+    const resolved = domains.length ? domains : [fallbackDomains[0] || "收入域"];
     const modelNames = termModelList(item).filter((name) => {
       const model = listBusinessModels().find((entry) => entry.name === name);
       return !model || resolved.includes(model.domain);
@@ -305,6 +168,9 @@
     });
     return {
       ...item,
+      /* 字符串兜底：老数据/坏数据缺字段时补空串，避免下游 .trim/.split 访问 undefined */
+      name: typeof item?.name === "string" ? item.name : String(item?.name ?? ""),
+      synonyms: typeof item?.synonyms === "string" ? item.synonyms : "",
       domains: resolved,
       domain: resolved.join("、"),
       modelNames,
@@ -336,7 +202,8 @@
       }
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.map((item) => normalizeTerm(item, fallbackDomains, project));
+        /* 坏数据防御：剔除 null / 非对象元素，避免下游 name.trim 等访问崩溃 */
+        return parsed.filter((item) => item && typeof item === "object" && !Array.isArray(item)).map((item) => normalizeTerm(item, fallbackDomains, project));
       }
     } catch (_err) {
       /* ignore */
@@ -384,7 +251,7 @@
     return picked.map((item, index) => ({
       id: createId(),
       ...item,
-      domain: item.domain || fallbackDomains[index % Math.max(fallbackDomains.length, 1)] || "收入管理",
+      domain: item.domain || fallbackDomains[index % Math.max(fallbackDomains.length, 1)] || "收入域",
       project,
       online: index < 3,
       creator: "管理员",
@@ -589,26 +456,7 @@
     return results;
   }
 
-  /* 字段设置表里维护的枚举值：英文名称与中文别名都能反查，
-     用于「把术语挂到字段上」时提示是否定义为该字段的特定值域 */
-  function collectFieldEnumMap() {
-    const map = new Map();
-    if (typeof document === "undefined") return map;
-    document.querySelectorAll('.model-pane[data-model-pane="fields"] .field-table tbody tr').forEach((row) => {
-      const fieldEn = String(row.cells?.[2]?.textContent || "").replace(/\s+/g, " ").replace(/关联字段/g, "").trim();
-      const fieldZh = String(row.cells?.[3]?.textContent || "").replace(/\s+/g, " ").trim();
-      const raw = String(row.querySelector(".semantic-cell input.field-input")?.value || "").trim();
-      if (!raw) return;
-      const values = raw
-        .split(/[,，、;；|]/)
-        .map((v) => v.trim())
-        .filter(Boolean);
-      if (!values.length) return;
-      if (fieldEn) map.set(fieldEn, values);
-      if (fieldZh) map.set(fieldZh, values);
-    });
-    return map;
-  }
+  /* 需求调整：collectFieldEnumMap（字段枚举值反查，用于值域绑定提示）已随功能移除 */
 
   function collectFieldSettingRows() {
     if (typeof document === "undefined") return [];
@@ -751,7 +599,7 @@
     const setTip = typeof deps.setTip === "function" ? deps.setTip : () => {};
     const collectUniqueDomainLabels = typeof deps.collectUniqueDomainLabels === "function"
       ? deps.collectUniqueDomainLabels
-      : () => ["收入管理", "成本管理", "经营管理"];
+      : () => ["收入域", "成本域", "物资域"];
     const getCurrentProject = typeof deps.getCurrentProject === "function"
       ? deps.getCurrentProject
       : () => DEFAULT_PROJECT;
@@ -817,8 +665,32 @@
 
     const domainLabels = () => {
       const labels = collectUniqueDomainLabels() || [];
-      return labels.length ? labels : ["收入管理", "成本管理", "经营管理"];
+      return labels.length ? labels : ["收入域", "成本域", "物资域"];
     };
+
+    /* 需求：新建/编辑术语时，数据域候选 = 当前术语库所绑业务板块（产线）下数据域的并集；
+       当前无术语库、库未绑定板块（历史数据）或映射缺失时回退全量 */
+    const glossaryScopedDomainLabels = () => {
+      try {
+        const cur = window.GlossaryUI?.getCurG?.();
+        if (!cur || !cur.id || String(cur.id).startsWith("__orphan")) return null;
+        const boards = Array.isArray(cur.boards) && cur.boards.length
+          ? cur.boards
+          : (typeof cur.board === "string" && cur.board ? [cur.board] : []);
+        if (!boards.length) return null;
+        const map = window.collectBoardDomainMap?.() || [];
+        const allow = new Set();
+        boards.forEach((board) => {
+          const hit = map.find((m) => m.label === board);
+          if (hit) hit.domains.forEach((d) => allow.add(d));
+        });
+        if (cur.domain) allow.add(cur.domain);
+        return allow.size ? [...allow] : null;
+      } catch (_) {
+        return null;
+      }
+    };
+    const formDomainOptions = () => glossaryScopedDomainLabels() || domainLabels();
 
     const currentProject = () => getCurrentProject() || DEFAULT_PROJECT;
 
@@ -958,7 +830,7 @@
       const listEl = document.getElementById("termDomainList");
       if (!listEl) return;
       const q = keyword.trim().toLowerCase();
-      const labels = domainLabels().filter((label) => !q || label.toLowerCase().includes(q));
+      const labels = formDomainOptions().filter((label) => !q || label.toLowerCase().includes(q));
       if (!labels.length) {
         listEl.innerHTML = `<div class="metric-domain-empty">没有匹配的数据域</div>`;
         return;
@@ -1012,11 +884,47 @@
     function initTermDomainPicker(selected = []) {
       const list = Array.isArray(selected) ? selected : String(selected || "").split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
       selectedFormDomains = new Set(list.filter(Boolean));
+      /* 需求：记录表单打开时的数据域基线，用于检测「所属数据域」变更并提示关联资产影响 */
+      rememberFormDomainBaseline();
       const searchEl = document.getElementById("termDomainSearch");
       if (searchEl) searchEl.value = "";
       renderTermDomainTags();
       renderTermDomainDropdown("");
       setTermDomainPickerOpen(false);
+    }
+
+    /* ===== 需求：修改所属数据域时提示对关联资产的影响 =====
+       只保留当前数据域内的历史关联资产；被删除数据域的关联资产自动解除绑定；新增数据域可继续关联资产 */
+    let formDomainBaseline = new Set();
+
+    function rememberFormDomainBaseline() {
+      formDomainBaseline = new Set(selectedFormDomains);
+      syncDomainChangeHint();
+    }
+
+    function syncDomainChangeHint() {
+      const picker = document.getElementById("termDomainPicker");
+      if (!picker?.parentElement) return;
+      const removed = [...formDomainBaseline].filter((d) => !selectedFormDomains.has(d));
+      const added = [...selectedFormDomains].filter((d) => !formDomainBaseline.has(d));
+      const hintId = "termFormDomainChangeHint";
+      let el = document.getElementById(hintId);
+      if (!removed.length && !added.length) {
+        if (el) el.style.display = "none";
+        return;
+      }
+      if (!el) {
+        el = document.createElement("p");
+        el.id = hintId;
+        el.className = "modal-hint";
+        el.style.color = "#8a5a00";
+        picker.parentElement.appendChild(el);
+      }
+      el.style.display = "";
+      el.innerHTML = `<b>所属数据域变更影响</b>：只会保留当前术语的数据域内的历史关联资产` +
+        (removed.length ? `；被删除的数据域（${removed.map((d) => `「${escapeHtml(d)}」`).join("、")}）的关联资产将自动解除绑定` : "") +
+        (added.length ? `；新增的数据域（${added.map((d) => `「${escapeHtml(d)}」`).join("、")}）可继续关联资产` : "") +
+        `。`;
     }
 
     function bindTermDomainPicker() {
@@ -1042,7 +950,7 @@
         const selectAllInput = event.target.closest('[data-domain-select-all="term-domain"]');
         if (selectAllInput) {
           const q = (searchEl?.value || "").trim().toLowerCase();
-          const labels = domainLabels().filter((label) => !q || label.toLowerCase().includes(q));
+          const labels = formDomainOptions().filter((label) => !q || label.toLowerCase().includes(q));
           labels.forEach((label) => {
             if (selectAllInput.checked) selectedFormDomains.add(label);
             else selectedFormDomains.delete(label);
@@ -1052,6 +960,7 @@
           syncFormModelsWithDomains();
           renderTermNameDupHint();
           hideDomainInheritHint("termFormDomainInheritHint");
+          syncDomainChangeHint();
           return;
         }
         const input = event.target.closest('input[name="termFormDomain"]');
@@ -1063,6 +972,7 @@
         syncFormModelsWithDomains();
         renderTermNameDupHint();
         hideDomainInheritHint("termFormDomainInheritHint");
+        syncDomainChangeHint();
       });
       tagsEl?.addEventListener("click", (event) => {
         const btn = event.target.closest("[data-remove-term-domain]");
@@ -1074,6 +984,7 @@
         syncFormModelsWithDomains();
         renderTermNameDupHint();
         hideDomainInheritHint("termFormDomainInheritHint");
+        syncDomainChangeHint();
       });
       document.addEventListener("click", (event) => {
         if (!picker.contains(event.target)) setTermDomainPickerOpen(false);
@@ -1415,16 +1326,10 @@
 
     function getFiltered() {
       const keyword = (searchEl?.value || "").trim().toLowerCase();
-      const canAccessDomain = global.PermissionModule?.canAccessDomain || global.DataScope?.canAccessDomain;
-      const project = (document.getElementById("projectFilterSelect")?.value || "pmlead-市场指标").trim();
       const filterDomains = domainFilterList();
       const matched = terms.filter((item) => {
         /* 需求：库内术语按「术语库归属」过滤，与术语自身的数据域无关 */
         if (!inGlossaryScope(item)) return false;
-        if (canAccessDomain) {
-          const domains = termDomainList(item);
-          if (domains.length && !domains.some((d) => canAccessDomain(d, { project }))) return false;
-        }
         if (filterDomains.length && !filterDomains.some((d) => termHasDomain(item, d))) return false;
         if (onlineFilter === "online" && !isTermOnline(item)) return false;
         if (onlineFilter === "offline" && isTermOnline(item)) return false;
@@ -1710,6 +1615,10 @@
               const online = isTermOnline(item);
               /* 需求：列表不再在术语名称右侧打术语类型标签，类型只在详情页展示 */
               const conflictFlag = conflictKeys.has(item.id) ? '<span class="term-conflict-flag" title="该术语的名称/同义词与同一数据域内的其他术语重复，智能消费端应用时可能出现路由歧义，详见术语详情">⚠️</span>' : "";
+              /* 需求：权限术语（来自文档解析）在列表打「权限策略草稿」标签，点击跳策略草稿页签 */
+              const policyFlag = item.termType === "perm"
+                ? `<span class="term-policy-flag" data-policy-jump="${escapeHtml(item.policyId || "")}" title="${item.policyId ? "权限术语，已生成策略草稿 " + escapeHtml(item.policyId) + "，点击前往" : "权限术语（未生成策略草稿）"}" style="cursor:${item.policyId ? "pointer" : "default"};font-size:11px;padding:1px 7px;border-radius:4px;background:#fff7e8;color:#ff7d00;margin-left:6px">${item.policyId ? "权限策略草稿 " + escapeHtml(item.policyId) : "权限术语"}</span>`
+                : "";
               /* 有子术语 → 展开 / 收起箭头：绝对定位挂在名称左侧的缩进格内，
                  不占据名称位置，一级术语名称全部左对齐、同层术语名称始终同一列 */
               const toggle = row.childCount
@@ -1719,7 +1628,7 @@
           <tr data-id="${item.id}" class="${item.online === false ? "is-offline" : ""}" data-depth="${row.depth}">
             <td class="col-check"><input type="checkbox" class="term-row-check" data-id="${item.id}" ${selection.has(item.id) ? "checked" : ""} aria-label="选择行" /></td>
             <td class="col-index">${startIndex + index + 1}</td>
-            <td class="col-text col-term-name term-tree-cell" style="--tree-depth:${row.depth}"><div class="term-name-cell" style="padding-left:${(row.depth + 1) * 20}px">${toggle}<a class="name-link term-name-link" href="#" data-term-action="detail" data-id="${item.id}" title="${escapeHtml(item.name)}">${highlightHtml(item.name, keywordRaw)}</a>${conflictFlag}</div></td>
+            <td class="col-text col-term-name term-tree-cell" style="--tree-depth:${row.depth}"><div class="term-name-cell" style="padding-left:${(row.depth + 1) * 20}px">${toggle}<a class="name-link term-name-link" href="#" data-term-action="detail" data-id="${item.id}" title="${escapeHtml(item.name)}">${highlightHtml(item.name, keywordRaw)}</a>${conflictFlag}${policyFlag}</div></td>
             <td class="domain-cell" title="${escapeHtml(item.domain || "")}">${highlightHtml(item.domain || "—", keywordRaw)}</td>
             <td class="col-text" title="${escapeHtml(item.synonyms)}">${highlightHtml(item.synonyms || "—", keywordRaw)}</td>
             <td class="col-text-wide" title="${escapeHtml(item.description)}">${highlightHtml(item.description || "—", keywordRaw)}</td>
@@ -1778,7 +1687,7 @@
       initTermDomainPicker(formDomains);
       if (inherited) showDomainInheritHint("termFormDomainInheritHint", "termDomainPicker", glossary.name, glossary.domain);
       else hideDomainInheritHint("termFormDomainInheritHint");
-      /* 智能消费端应用增强：注入值域绑定区块并反显（上级术语已移除） */
+      /* 智能消费端应用增强：注入关联资产区块并反显（上级术语已移除；需求调整：值域绑定已移除） */
       ensureFormEnhance();
       /* 需求：父术语候选只加载当前术语库内容，并反显当前术语的父术语 */
       renderParentTermOptions(item?.parentTermId || "");
@@ -1786,9 +1695,7 @@
       formTermKind = "asset";
       bindTermFormKind();
       applyFormKind();
-      formValueBindings = (item?.valueBindings || []).map((row) => normalizeValueBinding(row));
-      renderValueBindingRows();
-      bindValueBindingRows();
+      /* 需求调整：值域绑定已移除，表单不再反显 / 收集 valueBindings */
       /* 关联资产反显：term.mounts + 指标侧 termIds 反查合并（统一数据层，过渡期双写） */
       formMounts = (item?.mounts || []).map((m) => ({ ...m }));
       if (item) {
@@ -1816,7 +1723,6 @@
       /* 打开表单期间不自动推荐，等表单就绪后由用户操作或开关触发 */
       formMountAutoReady = false;
       renderFormMountChips();
-      syncValueBindingVisibility();
       syncMountPickerScope();
       /* 需求：生效模型表单项已移除，模型改为在「关联资产 → 模型」页签勾选 */
       selectedFormModels = new Set();
@@ -1939,7 +1845,8 @@
       return { ownDomains, nameDuplicates, synonymConflicts };
     }
 
-    /* 需求：详情页也要展示名称重名 / 同义词冲突，并给出冲突术语名称与所在路径 */
+    /* 需求：详情页也要展示名称重名 / 同义词冲突，并给出冲突术语名称与所在路径；
+       多于一条时默认收起（仅显示第一条高度），点「展开」查看全部 */
     function renderTermConflictBlock(term) {
       const { ownDomains, nameDuplicates, synonymConflicts } = collectTermConflicts(term);
       if (!nameDuplicates.length && !synonymConflicts.length) return "";
@@ -1949,20 +1856,19 @@
           `<li class="is-risk">名称重名：与术语「${escapeHtml(item.name)}」重名（同在${ownDomains.map((d) => `「${escapeHtml(d)}」`).join("、") || "同一数据域"}），所在路径 <span class="term-conflict-path">${escapeHtml(termPathLabel(item))}</span>；该术语保存时将直接覆盖此同名术语</li>`
         );
       });
-      synonymConflicts.slice(0, 6).forEach((c) => {
+      synonymConflicts.forEach((c) => {
         items.push(
           `<li class="is-risk">同义词冲突：本术语的名称 / 同义词「${escapeHtml(c.word)}」与术语「${escapeHtml(c.term.name)}」的名称或同义词重复，所在路径 <span class="term-conflict-path">${escapeHtml(termPathLabel(c.term))}</span>，智能消费端应用时会出现同词多义的路由歧义</li>`
         );
       });
-      if (synonymConflicts.length > 6) {
-        items.push(`<li>…等共 ${synonymConflicts.length} 处同义词冲突</li>`);
-      }
+      const collapsible = items.length > 1;
       return `
         <div class="term-conflict-banner">
           <span class="banner-ic">⚠</span>
-          <div>
+          <div class="term-conflict-body">
             <span class="banner-main">名称 / 同义词校验：发现 ${nameDuplicates.length + synonymConflicts.length} 处冲突（仅在${ownDomains.map((d) => `「${escapeHtml(d)}」`).join("、")}数据域内校验）</span>
-            <ul class="term-conflict-list">${items.join("")}</ul>
+            <ul class="term-conflict-list${collapsible ? " is-collapsed" : ""}">${items.join("")}</ul>
+            ${collapsible ? `<button type="button" class="term-conflict-toggle" data-conflict-toggle="1">展开其余 ${items.length - 1} 条 ▾</button>` : ""}
           </div>
         </div>`;
     }
@@ -2070,7 +1976,7 @@
         document.getElementById("termDomainSearch")?.focus();
         return;
       }
-      /* 需求：关联资产必选 —— 未勾选任何资产不允许保存（生效范围 / 值域绑定都以关联资产为生效对象） */
+      /* 需求：关联资产必选 —— 未勾选任何资产不允许保存（生效范围以关联资产为生效对象） */
       if (!formMounts.length) {
         window.alert("请至少勾选一个关联资产");
         document.getElementById("termFormMountField")?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -2085,15 +1991,12 @@
          生效范围一律以关联资产为准——关联了什么就生效于什么，未关联模型表示对该数据域下全部模型生效 */
       const modelNames = formMountedModelNames();
       const modelIds = modelNames.map((name) => modelsForDomains(domains).find((model) => model.name === name)?.id || name);
-      /* 智能消费端应用增强字段：值域绑定 / 关联资产，全部按业务资产维护
-         （值层级已移除：不再维护上级术语 parentTermId） */
+      /* 智能消费端应用增强字段：关联资产，全部按业务资产维护
+         （值层级已移除：不再维护上级术语 parentTermId；需求调整：值域绑定已移除） */
       /* 术语类型已从表单移除：保留既有值（批量设置术语类型仍可写入），不再由表单覆盖 */
       const termType = (editingId ? terms.find((t) => t.id === editingId)?.termType : "") || "";
-      const valueBindings = formValueBindings
-        .map((row) => normalizeValueBinding(row))
-        .filter((row) => row.field && row.value)
-        .map((row) => ({ field: row.field, op: row.op, value: row.value }));
-      /* 关联资产必选后，「未关联资产时值域绑定失效」的确认分支不再可达，已移除 */
+      /* 需求调整：值域绑定已移除 —— 保存时清空存量 valueBindings */
+      const valueBindings = [];
       /* 关联资产：草稿态写入（保存后指标侧双写 metric.termIds） */
       const nextMounts = formMounts.map((m) => ({ ...m }));
       const synonymText = (formSynonymsEl?.value || "").trim();
@@ -2278,7 +2181,7 @@
     }
 
     /* ===== 术语详情：下沉二级页面 =====
-       需求：术语表单的关联资产已扩为「模型 / 数据集 / 字段 / 指标 / 维度」五类，
+       需求：术语表单的关联资产已扩为「语义模型 / 语义对象 / 语义属性 / 指标 / 维度」五类，
        详情挂载清单同步覆盖这五类，避免表单里关联了却看不到 */
     const DETAIL_MOUNT_TYPES = ["model", "dataset", "metric", "dimension", "field"];
 
@@ -2530,6 +2433,35 @@
         </div>
         ${renderAskReadinessCards(term)}
       `;
+      /* ===== 文档解析术语扩展：来源/规则/推荐关联资产确认/权限术语转提议 ===== */
+      try {
+        const isDocTerm = term.source === "document-parse";
+        const recs = Array.isArray(term.suggestAssets) ? term.suggestAssets : [];
+        const recLeft = recs.filter((r) => !(term.dismissedAssets || []).includes(r.ref));
+        const extHtml = `
+          <div class="td-card" style="margin-top:10px;">
+            <div class="td-card-title"><span>文档解析信息</span></div>
+            <div class="td-grid">
+              ${isDocTerm ? `
+              <div class="td-field"><div class="td-field-label">来源文档</div><div class="td-field-value">${escapeHtml(term.sourceDoc || "—")}</div></div>
+              <div class="td-field"><div class="td-field-label">术语类型</div><div class="td-field-value">${term.termType === "perm" ? '<span style="background:#fff7e8;color:#ff7d00;padding:1px 8px;border-radius:4px;font-size:12px;">权限术语</span>' : '<span style="background:#e8f0ff;color:#165DFF;padding:1px 8px;border-radius:4px;font-size:12px;">业务术语</span>'}</div></div>
+              ${term.rule ? `<div class="td-field" style="grid-column:1/-1;"><div class="td-field-label">结构化规则（解析）</div><div class="td-field-value">${escapeHtml(term.rule)}</div></div>` : ""}` : `
+              <div class="td-field" style="grid-column:1/-1;"><div class="td-field-label">说明</div><div class="td-field-value" style="color:#98a2b3;">本术语由人工创建/导入</div></div>`}
+            </div>
+            ${recLeft.length ? `
+            <div style="margin-top:8px;">
+              <div class="td-field-label" style="margin-bottom:4px;">💡 推荐关联资产（来自文档解析，点击确认）</div>
+              ${recLeft.map((r, idx) => `<div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #f2f3f5;border-radius:6px;padding:4px 8px;margin-bottom:4px;background:#fffdf5;">
+                <span style="font-size:12px;"><span style="background:#f2f3f5;padding:1px 6px;border-radius:3px;margin-right:6px;">${escapeHtml(r.kind === "model" ? "模型" : r.kind === "ds" ? "数据集" : "字段")}</span>${escapeHtml(r.ref)} <span style="color:#98a2b3;">· ${escapeHtml(r.why || "")}</span></span>
+                <button type="button" style="background:#165DFF;color:#fff;border:none;border-radius:4px;padding:2px 10px;font-size:12px;cursor:pointer;" onclick="window.__confirmTermAsset && window.__confirmTermAsset('${escapeHtml(term.id)}', ${idx})">确认关联</button>
+              </div>`).join("")}
+            </div>` : ""}
+            ${term.termType === "perm" ? `
+            <button type="button" style="margin-top:8px;width:100%;background:#ff7d00;color:#fff;border:none;border-radius:6px;padding:6px 0;font-size:13px;cursor:pointer;" onclick="window.__termToProposal && window.__termToProposal('${escapeHtml(term.id)}')">转为权限策略提议 → 权限中心审批</button>` : ""}
+          </div>`;
+        detailOverviewPanelEl.insertAdjacentHTML("beforeend", extHtml);
+      } catch (_e) {}
+
     }
 
     /* 版本历史表格行：新记录按表单项展示【字段】旧值 → 新值；旧数据（只有变更分类）保持兼容展示 */
@@ -2555,10 +2487,8 @@
           <td>${detail}</td>
         </tr>`;
       }
-      const kinds = String(v.changeKind || (v.valueBindings && v.valueBindings.length ? "caliber" : "interpretation"))
-        .split(",")
-        .filter(Boolean);
-      const detail = `${escapeHtml((v.description || "—").slice(0, 30))}${(v.valueBindings || []).length ? ` <span class="term-link-meta">值域 ${(v.valueBindings || []).length} 条</span>` : ""}`;
+      const kinds = String(v.changeKind || "interpretation").split(",").filter(Boolean);
+      const detail = `${escapeHtml((v.description || "—").slice(0, 30))}`;
       return `<tr>
         <td class="ver-no">#${seq}</td>
         <td class="ver-time">${time}</td>
@@ -2568,27 +2498,10 @@
       </tr>`;
     }
 
-    /* 详情：值域绑定 / 版本历史 两张卡（智能消费端应用增强；值层级已移除） */
+    /* 详情：版本历史卡（智能消费端应用增强；值层级已移除；需求调整：值域绑定卡已移除） */
     function renderAskReadinessCards(term) {
-      const bindings = term.valueBindings || [];
       const versions = (term.versions || []).slice().reverse();
       return `
-        <div class="td-card">
-          <div class="td-card-title"><span>值域绑定</span><span class="td-field-label">智能消费端应用时生成 WHERE / GROUP BY 条件</span></div>
-          ${
-            bindings.length
-              ? `<ul class="term-link-list">${bindings
-                  .map((b) => {
-                    /* 旧存量枚举数据（values 数组、无 value）保留原标签与别名展示；新数据统一按条件展示 */
-                    const isLegacyEnum = Array.isArray(b.values) && b.values.length && !b.value;
-                    const tag = `<span class="term-vb-tag" style="background:${isLegacyEnum ? "#ecfdf3" : "#eef6ff"};color:${isLegacyEnum ? "#067647" : "#1677ff"}">${isLegacyEnum ? "枚举值集" : "条件"}</span>`;
-                    const aliasText = isLegacyEnum && (b.aliases || []).length ? ` <span class="term-link-meta">别名：${escapeHtml((b.aliases || []).join("、"))}</span>` : "";
-                    return `<li>${tag} <code>${escapeHtml(valueBindingText(b))}</code>${aliasText}</li>`;
-                  })
-                  .join("")}</ul>`
-              : '<p class="term-link-empty">未配置。过滤/维度类术语建议配置，如 region_id IN (\'01\',\'02\')</p>'
-          }
-        </div>
         <div class="td-card">
           <div class="td-card-title">
             <span>版本历史${VERSION_HISTORY_HELP_HTML}</span>
@@ -2865,14 +2778,15 @@
 
     /* ===== 添加资产（术语挂载）弹窗 =====
        支持把 数据域/模型/维度/指标/字段 五类资产挂到术语上，
-       挂载结果存于 term.mounts: [{ key, type, name, path, meta }] */
+       挂载结果存于 term.mounts: [{ key, type, name, path, meta }]
+       需求调整：tab 更名 —— 语义模型 / 语义对象 / 语义属性（原 模型 / 数据集 / 字段），指标 / 维度不变 */
     const MOUNT_ASSET_TYPES = [
       { type: "domain", label: "数据域", icon: "🗂" },
-      { type: "model", label: "模型", icon: "🧩" },
-      { type: "dataset", label: "数据集", icon: "🗃" },
+      { type: "model", label: "语义模型", icon: "🧩" },
+      { type: "dataset", label: "语义对象", icon: "🗃" },
       { type: "dimension", label: "维度", icon: "📐" },
       { type: "metric", label: "指标", icon: "📊" },
-      { type: "field", label: "字段", icon: "🔤" },
+      { type: "field", label: "语义属性", icon: "🔤" },
     ];
     const MOUNT_MEASURE_NAME_RE = /(金额|额|率|数量|数|比|差)$/;
     let mountOverlayEl = null;
@@ -2886,8 +2800,7 @@
     let mountSelected = new Set();
     let mountTypeFilter = new Set();
     let mountDraftTerms = [];
-    /* 有枚举值的新增字段：等待用户二次确认是否定义为特定值域 */
-    let mountValueCandidates = [];
+    /* 需求调整：「字段枚举值 → 定义为特定值域」二次确认（mountValueCandidates）已随值域绑定功能移除 */
 
     function mountTypeLabel(type) {
       return MOUNT_ASSET_TYPES.find((t) => t.type === type)?.label || type;
@@ -2900,7 +2813,7 @@
     function collectMountAssets() {
       const models = global.MetricModule?.listBusinessModels?.() || [];
       const metrics = global.MetricModule?.readMetrics?.() || [];
-      const domainLabels = global.collectUniqueDomainLabels?.() || ["收入管理", "成本管理", "经营管理", "合同管理", "工程技术"];
+      const domainLabels = global.collectUniqueDomainLabels?.() || ["收入域", "成本域", "物资域", "风险域", "设备域"];
       const assets = domainLabels.map((name) => ({
         key: `domain:${name}`,
         type: "domain",
@@ -2986,12 +2899,7 @@
         .term-mount-foot button { border: 1px solid #d0d5dd; background: #fff; border-radius: 4px; padding: 7px 18px; font: inherit; font-size: 13px; color: #344054; cursor: pointer; }
         .term-mount-foot button.is-primary { background: #1e80ff; border-color: #1e80ff; color: #fff; }
         .term-mount-foot button.is-primary:hover { background: #1570e6; }
-        .term-mount-confirm { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; border: 1px solid #ffd591; background: #fff7e8; border-radius: 6px; padding: 10px 12px; font-size: 12px; color: #874d00; line-height: 1.6; }
-        .term-mount-confirm[hidden] { display: none !important; }
-        .term-mount-confirm-text { flex: 1; min-width: 0; white-space: pre-wrap; }
-        .term-mount-confirm-actions { flex-shrink: 0; display: flex; gap: 8px; }
-        .term-mount-confirm-actions button { border: 1px solid #d0d5dd; background: #fff; border-radius: 4px; padding: 5px 12px; font: inherit; font-size: 12px; color: #344054; cursor: pointer; }
-        .term-mount-confirm-actions button.is-primary { background: #f59a23; border-color: #f59a23; color: #fff; }
+        /* 需求调整：值域绑定二次确认条（.term-mount-confirm*）样式已随功能移除 */
       `;
       document.head.appendChild(styleEl);
       mountOverlayEl = document.createElement("div");
@@ -3024,13 +2932,6 @@
               <span class="term-mount-total" id="assetMountTotal"></span>
             </div>
             <div class="term-mount-list" id="assetMountList"></div>
-            <div class="term-mount-confirm" id="mountValueConfirm" hidden>
-              <span class="term-mount-confirm-text" id="mountValueConfirmText"></span>
-              <span class="term-mount-confirm-actions">
-                <button type="button" id="mountValueConfirmNo">否，仅挂载</button>
-                <button type="button" class="is-primary" id="mountValueConfirmYes">是，定义为特定值域</button>
-              </span>
-            </div>
           </div>
           <div class="term-mount-foot">
             <button type="button" data-mount-close>取消</button>
@@ -3079,13 +2980,7 @@
         syncMountTotal();
       });
       mountOverlayEl.querySelector("#assetMountSave").addEventListener("click", saveMountDialog);
-      /* 字段枚举值 → 是否定义为特定值域（值域绑定） */
-      mountOverlayEl.querySelector("#mountValueConfirmYes").addEventListener("click", applyMountValueBindings);
-      mountOverlayEl.querySelector("#mountValueConfirmNo").addEventListener("click", () => {
-        const term = terms.find((row) => row.id === mountTermId);
-        mountValueCandidates = [];
-        finishMountSave(term ? `已为术语「${term.name}」挂载 ${term.mounts.length} 个资产（未定义为特定值域）` : "");
-      });
+      /* 需求调整：「是，定义为特定值域 / 否，仅挂载」按钮（值域绑定写入）已随功能移除 */
       document.addEventListener("click", (event) => {
         if (!mountTypeDropdownEl || mountTypeDropdownEl.hidden) return;
         if (!event.target.closest("#assetMountTypePicker")) mountTypeDropdownEl.hidden = true;
@@ -3143,9 +3038,6 @@
       ensureMountDialog();
       mountTermId = termId;
       mountSelected = new Set((term.mounts || []).map((m) => m.key));
-      mountValueCandidates = [];
-      const valueConfirmEl = document.getElementById("mountValueConfirm");
-      if (valueConfirmEl) valueConfirmEl.hidden = true;
       mountTypeFilter.clear();
       mountTypeDropdownEl.querySelectorAll("input[data-mount-type]").forEach((input) => (input.checked = false));
       syncMountTypeTrigger();
@@ -3159,52 +3051,11 @@
     function closeMountDialog() {
       if (mountOverlayEl) mountOverlayEl.hidden = true;
       if (mountTypeDropdownEl) mountTypeDropdownEl.hidden = true;
-      const valueConfirmEl = document.getElementById("mountValueConfirm");
-      if (valueConfirmEl) valueConfirmEl.hidden = true;
       mountTermId = "";
       mountSelected = new Set();
-      mountValueCandidates = [];
     }
 
-    /* 挂载字段时若该字段已配置枚举值 → 二次确认是否定义为特定值域（即值域绑定） */
-    function showMountValueConfirm(candidates) {
-      const bar = document.getElementById("mountValueConfirm");
-      const textEl = document.getElementById("mountValueConfirmText");
-      if (!bar || !textEl) return false;
-      const names = candidates.map((c) => c.name).join("、");
-      const preview = candidates
-        .map((c) => `${c.name} IN (${c.values.map((v) => `'${v}'`).join(", ")})`)
-        .join("；");
-      textEl.textContent = `字段「${names}」已配置枚举值，是否要将该术语定义为该字段的特定值域？\n确认后写入枚举值集：${preview}`;
-      bar.hidden = false;
-      return true;
-    }
-
-    function applyMountValueBindings() {
-      const term = terms.find((row) => row.id === mountTermId);
-      const bar = document.getElementById("mountValueConfirm");
-      if (bar) bar.hidden = true;
-      if (!term) {
-        closeMountDialog();
-        return;
-      }
-      const list = Array.isArray(term.valueBindings) ? [...term.valueBindings] : [];
-      mountValueCandidates.forEach((candidate) => {
-        /* 枚举值集已并入统一结构：写入 IN 操作符 + 引号值列表（兼容旧数据的 values 数组合并） */
-        const idx = list.findIndex((b) => b.field === candidate.name && (b.op === "IN" || b.mode === "enum"));
-        const prevValues = idx >= 0 && Array.isArray(list[idx].values) ? list[idx].values : [];
-        const merged = Array.from(new Set([...prevValues, ...candidate.values]));
-        const entry = { field: candidate.name, op: "IN", value: merged.map((v) => `'${v}'`).join(","), values: merged, aliases: [] };
-        if (idx >= 0) list[idx] = { ...list[idx], ...entry };
-        else list.push(entry);
-      });
-      term.valueBindings = list;
-      /* 一旦定义为特定值域，术语即具备资产属性 */
-      term.kind = "asset";
-      const count = mountValueCandidates.length;
-      mountValueCandidates = [];
-      finishMountSave(`已为术语「${term.name}」挂载 ${term.mounts.length} 个资产，并写入 ${count} 条值域绑定（枚举值集）`);
-    }
+    /* 需求调整：挂载字段时的「定义为特定值域」二次确认（showMountValueConfirm / applyMountValueBindings）已随值域绑定功能移除 */
 
     function finishMountSave(tip) {
       writeTerms(terms);
@@ -3241,26 +3092,13 @@
         term.mounts.filter((m) => m.type === "metric").map((m) => m.key),
         term.id
       );
-      /* 新增挂载的字段里，有枚举值的先问一句要不要定义为特定值域 */
-      const enumMap = collectFieldEnumMap();
-      const candidates = [...mountSelected]
-        .filter((key) => key.startsWith("field:") && !previous.has(key))
-        .map((key) => {
-          const asset = assetMap.get(key);
-          const name = asset?.name || key.split("|")[1] || key;
-          const values = enumMap.get(name) || enumMap.get(String(key).split("|")[1] || "") || [];
-          return values.length ? { key, name, values } : null;
-        })
-        .filter(Boolean);
-      mountValueCandidates = candidates;
-      if (candidates.length && showMountValueConfirm(candidates)) return;
+      /* 需求调整：新增挂载字段的枚举值候选收集（是否定义为特定值域）已随值域绑定功能移除 */
       finishMountSave(`已为术语「${term.name}」挂载 ${term.mounts.length} 个资产`);
     }
 
-    /* ===== 智能消费端应用就绪增强：术语类型 / 值域绑定 / 同义词冲突 / 版本快照 =====
+    /* ===== 智能消费端应用就绪增强：术语类型 / 同义词冲突 / 版本快照（需求调整：值域绑定已移除） =====
        对齐 DeepSeek 评审建议的 6 个缺口，全部在本模块内实现，index 零改动 */
-    /* 需求：术语类型「过滤」改为「字段」。选「字段」时生效模型必填，
-       值域绑定改为加载所选模型下各数据集里的字段供选择 */
+    /* 需求：术语类型「过滤」改为「字段」。选「字段」时生效模型必填 */
     const TERM_TYPE_OPTIONS = [
       { value: "entity", label: "数据集", desc: "结构语义模型的数据集节点，问数时作为查询对象与 JOIN 依据", color: "#2f6bff" },
       { value: "dimension", label: "维度", desc: "分组轴，智能消费端应用时进入 GROUP BY", color: "#00a68a" },
@@ -3268,9 +3106,8 @@
       { value: "field", label: "字段", desc: "模型下的物理字段，智能消费端应用时进入 WHERE 过滤", color: "#7b61ff" },
     ];
     const TERM_VOCAB_GAPS_KEY = "biz-term-vocab-gaps-v1";
-    /* 需求：值域绑定去掉「表达式 / 枚举值集」分类 —— 统一为「字段 + 操作符 + 值」三段式 */
-    const VB_OPS = ["=", "IN", "LIKE", ">", "<", ">=", "<="];
-    /* 治理：变更分离 —— 解释变更 / 口径变更 / 结构变更 分开留痕与提示 */
+    /* 治理：变更分离 —— 解释变更 / 口径变更 / 结构变更 分开留痕与提示
+       （需求调整：值域绑定已移除，口径变更仅作为存量版本记录的兼容展示） */
     const TERM_CHANGE_KINDS = {
       interpretation: { label: "解释变更", color: "#1677ff", desc: "同义词、定义等解释性描述" },
       caliber: { label: "口径变更", color: "#f59a23", desc: "值域绑定等影响取数的口径" },
@@ -3289,12 +3126,7 @@
         kind: "structure",
         text: (t) => (Array.isArray(t?.domains) && t.domains.length ? t.domains.join("、") : String(t?.domain || "").trim()),
       },
-      {
-        key: "valueBindings",
-        label: "值域绑定",
-        kind: "caliber",
-        text: (t) => (t?.valueBindings || []).map((b) => valueBindingText(b)).join("；"),
-      },
+      /* 需求调整：值域绑定（valueBindings）比对项已随功能移除 */
       {
         key: "mounts",
         label: "关联资产",
@@ -3354,7 +3186,6 @@
       }
     }
     let formEnhInjected = false;
-    let formValueBindings = [];
     /* 关联资产（v0.3 挂载融合）：表单草稿态挂载数组，保存时写入 term.mounts 并对指标侧双写 */
     let formMounts = [];
     /* 术语用途：generic 通用知识（只留 名称/同义词/描述/数据域）；asset 业务资产（完整表单） */
@@ -3366,10 +3197,10 @@
       return TERM_TYPE_OPTIONS.find((t) => t.value === value) || TERM_TYPE_OPTIONS[0];
     }
 
-    /* vbMode 已移除：值域绑定统一为「字段 + 操作符 + 值」，不再区分表达式 / 枚举值集 */
+    /* vbMode 已移除；需求调整：值域绑定整体下线，相关渲染 / 绑定 / 锁定逻辑一并移除 */
 
     /* 需求：去掉「术语用途」单选，术语一律按业务资产维护
-       （挂载资产 + 值域绑定），描述保持选填 */
+       （挂载资产），描述保持选填 */
     function applyFormKind() {
       formTermKind = "asset";
       const enhance = document.getElementById("termFormEnhance");
@@ -3389,42 +3220,13 @@
       /* 用途单选已移除，保留空实现以兼容既有调用链 */
     }
 
-    /* 需求：值域绑定统一为「字段 + 操作符 + 值」三段式（不再区分表达式 / 枚举值集）；
-       旧枚举数据读取时迁移为 IN + 引号值列表，aliases 仅保留旧数据展示兼容，UI 不再录入 */
-    function normalizeValueBinding(row) {
-      const legacyValues = Array.isArray(row?.values) ? row.values : [];
-      const isIn = row?.op === "IN" || (!row?.value && legacyValues.length > 0);
-      const value = row?.value || (legacyValues.length ? legacyValues.map((v) => `'${v}'`).join(",") : "");
-      return {
-        field: row?.field || "",
-        op: isIn ? "IN" : VB_OPS.includes(row?.op) ? row.op : "=",
-        value,
-        aliases: Array.isArray(row?.aliases) ? row.aliases : [],
-      };
-    }
-
-    /* 值域绑定渲染成「人可读 + SQL 可读」的两种形态 */
-    function valueBindingText(b) {
-      /* 兼容未经 normalize 的旧枚举存量（直接存 values 数组，无 value） */
-      const legacyValues = Array.isArray(b?.values) ? b.values : [];
-      if (legacyValues.length && !b?.value) {
-        return `${b.field || "—"} IN (${legacyValues.map((v) => `'${v}'`).join(", ")})`;
-      }
-      return `${b?.field || "—"} ${b?.op || "="} ${b?.value || "—"}`;
-    }
-
-    function valueBindingSql(b) {
-      const legacyValues = Array.isArray(b?.values) ? b.values : [];
-      if (legacyValues.length && !b?.value) {
-        const listed = legacyValues.map((v) => `'${String(v).replace(/'/g, "")}'`).join(", ");
-        return `t.${b.field} IN (${listed})`;
-      }
-      return `t.${b.field || ""} ${b.op || "="} ${b.value || ""}`;
-    }
+    /* 需求调整：值域绑定已整体下线 —— normalizeValueBinding / valueBindingText / valueBindingSql 一并移除 */
 
     function readVocabGaps() {
       try {
-        return JSON.parse(localStorage.getItem(TERM_VOCAB_GAPS_KEY) || "[]");
+        const v = JSON.parse(localStorage.getItem(TERM_VOCAB_GAPS_KEY) || "[]");
+        if (!Array.isArray(v)) { localStorage.setItem(TERM_VOCAB_GAPS_KEY, "[]"); return []; }
+        return v;
       } catch (_e) {
         return [];
       }
@@ -3438,7 +3240,7 @@
       }
     }
 
-    /* 旧的「全量字段去重清单」已废弃：值域绑定改为按所选模型的数据集字段加载（formDatasetFieldGroups） */
+    /* 旧的「全量字段去重清单」已废弃（需求调整：值域绑定已移除，数据集字段候选不再加载） */
 
     /* ===== 可搜索下拉：术语中心的原生 select 统一升级为「输入框 + 过滤列表」 =====
        做法：隐藏原生 select，在其前面插入自定义控件；选中后回写 select.value 并派发
@@ -3469,11 +3271,6 @@
       SEARCHABLE_SELECT_IDS.forEach((selector) => {
         document.querySelectorAll(selector).forEach(makeSelectSearchable);
       });
-    }
-
-    /* 动态重绘区域（值域绑定行等）渲染完成后调用 */
-    function makeSearchableIn(root) {
-      root?.querySelectorAll?.("select").forEach(makeSelectSearchable);
     }
 
     /* 外部改了 select 的 value / options 后，同步自定义控件的显示文本 */
@@ -3614,14 +3411,7 @@
       const styleEl = document.createElement("style");
       styleEl.textContent = `
         .term-conflict-flag { margin-left: 5px; font-size: 12px; cursor: help; }
-        .term-vb-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-        .term-vb-row select, .term-vb-row input { min-width: 0; box-sizing: border-box; border: 1px solid #d0d5dd; border-radius: 4px; padding: 6px 8px; font: inherit; font-size: 12px; color: #344054; }
-        /* 需求：值域绑定三段式挨着排列 —— 值输入固定宽度，不再拉伸 */
-        .term-vb-row input[data-vb-role="value"] { flex: 0 0 180px; }
-        .term-vb-row .term-vb-op { flex: 0 0 72px; }
-        .term-vb-remove { flex: 0 0 auto; border: 0; background: transparent; color: #98a2b3; font-size: 15px; cursor: pointer; }
-        .term-vb-add { border: 1px dashed #c9cdd4; background: #fff; border-radius: 4px; padding: 5px 12px; font-size: 12px; color: #475467; cursor: pointer; }
-        .term-vb-add:hover { border-color: #1e80ff; color: #1e80ff; }
+        /* 需求调整：值域绑定（term-vb-row / term-vb-add 等）样式已随功能移除 */
         .term-vq-row { display: flex; flex-direction: column; gap: 6px; position: relative; margin-bottom: 10px; padding: 8px 30px 8px 10px; border: 1px solid #eef1f5; border-radius: 6px; background: #fbfcfe; }
         .term-vq-row input, .term-vq-row textarea { width: 100%; box-sizing: border-box; border: 1px solid #d0d5dd; border-radius: 4px; padding: 6px 8px; font: inherit; font-size: 12px; color: #344054; resize: vertical; }
         .term-vq-row textarea { font-family: Consolas, monospace; }
@@ -3677,11 +3467,6 @@
         .term-mount-picker-empty { padding: 18px 0; text-align: center; color: #98a2b3; font-size: 12px; }
         /* 关联资产行占满整行（不留右侧提示列），页签与列表更宽松 */
         .term-enh-field-wide { grid-template-columns: 116px minmax(0, 1fr); }
-        /* 需求：未设置关联资产前锁定值域绑定 */
-        .term-vb-lock-tip { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 7px 10px; border: 1px dashed #ffd591; background: #fffaf3; border-radius: 4px; color: #874d00; font-size: 12px; }
-        .term-vb-lock-tip[hidden] { display: none; }
-        #termValueBindingField.is-locked #termValueBindingRows { opacity: .45; pointer-events: none; }
-        #termValueBindingField.is-locked #termValueBindingAdd { opacity: .55; cursor: not-allowed; border-color: #e4e7ec; color: #98a2b3; }
         /* 关联资产自动推荐（自动推荐开关 + 规则说明；类型多选已按需求移除，固定五类全量推荐） */
         .term-mount-autobar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
         .term-mount-recommend-btn { flex: 0 0 auto; padding: 4px 12px; border: 1px solid #d0d5dd; border-radius: 4px; background: #fff; font: inherit; font-size: 12px; color: #344054; cursor: pointer; }
@@ -3720,21 +3505,7 @@
         </div>`;
       const mountHost = document.getElementById("termFormMountHost");
       if (mountHost) mountHost.append(...Array.from(mountWrap.children));
-      /* 需求：值域绑定与关联资产放进同一个设置区域（紧随关联资产之后），
-         未设置关联资产前锁定值域绑定，勾选后解锁 */
-      const vbWrap = document.createElement("div");
-      vbWrap.innerHTML = `
-        <div class="term-form-field term-enh-field term-enh-field-wide" id="termValueBindingField">
-          <label>值域绑定</label>
-          <div class="term-enh-control">
-            <div class="term-vb-lock-tip" hidden>请先在上方「关联资产」完成勾选，再配置值域绑定</div>
-            <div id="termValueBindingRows"></div>
-            <button type="button" id="termValueBindingAdd" class="term-vb-add">＋ 添加值域规则</button>
-          </div>
-          <div class="term-enh-hint term-enh-side">字段候选来自上方「关联资产」勾选的模型 / 数据集；未设置关联资产前不可配置。<br />先选字段，再选操作符，直接输入值：如 region_id IN ('01','02') 或 stat_month = '2026-01'</div>
-        </div>`;
-      if (mountHost) mountHost.append(...Array.from(vbWrap.children));
-      else if (descField) descField.after(...Array.from(vbWrap.children));
+      /* 需求调整：值域绑定区块（termValueBindingField）已随功能移除，不再注入右列 */
       const wrap = document.createElement("div");
       wrap.innerHTML = `
         <div class="term-save-confirm" id="termSaveConfirm" hidden>
@@ -3752,13 +3523,6 @@
       const enhanceHost = document.getElementById("termFormEnhanceHost");
       if (enhanceHost) enhanceHost.appendChild(enhanceBlock);
       else if (descField) descField.after(enhanceBlock);
-      document.getElementById("termValueBindingAdd").addEventListener("click", () => {
-        formValueBindings.push(normalizeValueBinding({}));
-        renderValueBindingRows();
-      });
-      syncValueBindingVisibility();
-      syncValueBindingLockState();
-      syncTypeDrivenRules();
       /* 页面内确认条：替代原生 confirm（内嵌 webview 中原生对话框会冻结/不可见） */
       document.getElementById("termSaveConfirmBtn").addEventListener("click", () => {
         hideSaveConfirm();
@@ -3784,163 +3548,16 @@
       bindFormMountPanel();
     }
 
-    /* 需求：值域绑定的候选字段来源于「关联资产」——
-       取关联资产里勾选的模型（model）与其下的数据集、以及直接勾选的数据集（dataset），
-       字段再取数据集下的 维度 / 度量 / 指标（结构语义模型 store.models[].datasets[]） */
+    /* 已勾选的模型名清单（关联资产 → 模型）：保存时回写 modelNames，并作为字段 / 维度候选范围的推导基础
+       （需求调整：值域绑定已移除，不再派生数据集字段候选组） */
     function formMountedModelNames() {
       return [...new Set(formMounts.filter((m) => m.type === "model").map((m) => m.name).filter(Boolean))];
     }
 
-    function formSelectedModels() {
-      const names = formMountedModelNames();
-      if (!names.length) return [];
-      return (global.MetricModule?.listBusinessModels?.() || []).filter((model) => names.includes(model.name));
-    }
+    /* 需求调整：formSelectedModels / formDatasetFieldGroups / formDatasetFieldValues（值域绑定字段候选）已随功能移除 */
 
-    function formDatasetFieldGroups() {
-      let bridgeModels = [];
-      try {
-        bridgeModels = global.SemanticBridge?.ensureSeed?.()?.models || [];
-      } catch (_err) {
-        bridgeModels = [];
-      }
-      const mountedModels = new Set(formMountedModelNames());
-      const mountedDatasets = new Set(formMounts.filter((m) => m.type === "dataset").map((m) => m.name).filter(Boolean));
-      const groups = [];
-      const pushDataset = (modelName, ds) => {
-        const fields = [...(ds.dimensions || []), ...(ds.measures || []), ...(ds.metrics || [])]
-          .map((f) => ({ name: f.name || f.fqn || "", fqn: f.fqn || "", dataType: f.dataType || "" }))
-          .filter((f) => f.name);
-        if (fields.length) groups.push({ model: modelName, dataset: ds.name || "数据集", fields });
-      };
-      /* 1) 关联资产里勾选的模型 → 该模型下全部数据集 */
-      formSelectedModels().forEach((model) => {
-        const dsList = (bridgeModels.find((m) => m.name === model.name)?.datasets) || [];
-        if (dsList.length) {
-          dsList.forEach((ds) => pushDataset(model.name, ds));
-          return;
-        }
-        /* 该模型在结构语义里还没有数据集时，回退到模型自带的字段清单 */
-        const fallback = (model.fieldNames || []).map((name) => ({ name, fqn: "", dataType: "" }));
-        if (fallback.length) groups.push({ model: model.name, dataset: `${model.name}字段`, fields: fallback });
-      });
-      /* 2) 直接勾选的数据集（其所属模型未勾选时单独补充） */
-      if (mountedDatasets.size) {
-        bridgeModels.forEach((m) => {
-          if (mountedModels.has(m.name)) return;
-          (m.datasets || []).forEach((ds) => {
-            if (mountedDatasets.has(ds.name)) pushDataset(m.name, ds);
-          });
-        });
-      }
-      return groups;
-    }
-
-    function formDatasetFieldValues() {
-      const values = [];
-      formDatasetFieldGroups().forEach((g) => g.fields.forEach((f) => values.push(f.fqn || f.name)));
-      return values;
-    }
-
-    function renderValueBindingRows() {
-      const rowsEl = document.getElementById("termValueBindingRows");
-      if (!rowsEl) return;
-      const groups = formDatasetFieldGroups();
-      rowsEl.innerHTML = formValueBindings.length
-        ? formValueBindings
-            .map((row, index) => {
-              /* 旧数据里保存的字段名可能不在当前候选内，补一个保留项，避免保存时被清空 */
-              const keepCurrent =
-                row.field && !groups.some((g) => g.fields.some((f) => (f.fqn || f.name) === row.field))
-                  ? `<option value="${escapeHtml(row.field)}" selected>${escapeHtml(row.field)}（当前值，不在所选模型数据集内）</option>`
-                  : "";
-              const options = groups.length
-                ? groups
-                    .map(
-                      (g) =>
-                        `<optgroup label="${escapeHtml(g.model + " · " + g.dataset)}">${g.fields
-                          .map(
-                            (f) =>
-                              `<option value="${escapeHtml(f.fqn || f.name)}" ${row.field === (f.fqn || f.name) ? "selected" : ""} title="类型：${escapeHtml(f.dataType || "—")}">${escapeHtml(f.name)}${f.fqn ? ` · ${escapeHtml(f.fqn)}` : ""}</option>`
-                          )
-                          .join("")}</optgroup>`
-                    )
-                    .join("")
-                : `<option value="" disabled>${formMountedModelNames().length ? "关联模型下没有数据集字段" : "请先在上方「关联资产 → 模型」勾选模型"}</option>`;
-              const fieldSelect = `
-                <select data-vb-role="field" data-vb-placeholder="1">
-                  <option value="">选择字段</option>
-                  ${keepCurrent}${options}
-                </select>`;
-              /* 需求：值域绑定三段式 —— 先选字段，再选操作符，直接输入值（不再区分表达式 / 枚举值集） */
-              return `
-              <div class="term-vb-row" data-vb-index="${index}">
-                ${fieldSelect}
-                <select data-vb-role="op" class="term-vb-op">
-                  ${VB_OPS.map((op) => `<option value="${op}" ${row.op === op ? "selected" : ""}>${op}</option>`).join("")}
-                </select>
-                <input data-vb-role="value" type="text" placeholder="值，如 '01' 或 '01','02'" value="${escapeHtml(row.value)}" />
-                <button type="button" class="term-vb-remove" data-vb-remove="${index}" aria-label="删除">×</button>
-              </div>`;
-            })
-            .join("")
-        : '<div class="term-enh-hint">尚未配置，可添加值域规则</div>';
-      /* 行是重绘出来的：把里面的 select 升级成可搜索下拉 */
-      makeSearchableIn(rowsEl);
-    }
-
-    function bindValueBindingRows() {
-      const rowsEl = document.getElementById("termValueBindingRows");
-      if (!rowsEl || rowsEl.dataset.bound) return;
-      rowsEl.dataset.bound = "1";
-      rowsEl.addEventListener("input", (event) => {
-        const rowEl = event.target.closest(".term-vb-row");
-        if (!rowEl) return;
-        const index = Number(rowEl.dataset.vbIndex);
-        if (!formValueBindings[index]) return;
-        if (event.target.dataset.vbRole === "value") formValueBindings[index].value = event.target.value;
-      });
-      rowsEl.addEventListener("change", (event) => {
-        const rowEl = event.target.closest(".term-vb-row");
-        if (!rowEl) return;
-        const index = Number(rowEl.dataset.vbIndex);
-        if (!formValueBindings[index]) return;
-        const role = event.target.dataset.vbRole;
-        if (role === "field") formValueBindings[index].field = event.target.value;
-        if (role === "op") formValueBindings[index].op = event.target.value;
-      });
-      rowsEl.addEventListener("click", (event) => {
-        const btn = event.target.closest("[data-vb-remove]");
-        if (!btn) return;
-        formValueBindings.splice(Number(btn.dataset.vbRemove), 1);
-        renderValueBindingRows();
-      });
-    }
-
-    /* ===== 需求：术语类型已从表单移除，值域绑定常显（不再按类型控制显隐） ===== */
-    function syncValueBindingVisibility() {
-      const field = document.getElementById("termValueBindingField");
-      if (!field) return;
-      field.hidden = false;
-    }
-
-    /* ===== 需求：值域绑定依赖关联资产——未勾选任何关联资产前锁定，勾选后解锁 ===== */
-    function syncValueBindingLockState() {
-      const field = document.getElementById("termValueBindingField");
-      if (!field) return;
-      const locked = !formMounts.length;
-      field.classList.toggle("is-locked", locked);
-      const tip = field.querySelector(".term-vb-lock-tip");
-      if (tip) tip.hidden = !locked;
-      const addBtn = document.getElementById("termValueBindingAdd");
-      if (addBtn) addBtn.disabled = locked;
-    }
-
-    /* 需求：生效模型表单项已移除（模型改在「关联资产 → 模型」勾选），
-       该函数只负责重绘值域绑定的数据集字段候选（候选来自关联资产） */
-    function syncTypeDrivenRules() {
-      if (document.getElementById("termValueBindingRows")) renderValueBindingRows();
-    }
+    /* 需求调整：值域绑定渲染 / 绑定 / 显隐 / 锁定 / 候选刷新（renderValueBindingRows、bindValueBindingRows、
+       syncValueBindingVisibility、syncValueBindingLockState、syncTypeDrivenRules）已随功能整体移除 */
 
     /* 数据集节点（SemanticBridge store.models[].datasets）=「模型关联配置」画布上的表节点落库
        （基础模型打开/保存时由 collectCanvasDatasets 采集 join-table-card 写入）。
@@ -3990,13 +3607,14 @@
       return map;
     }
 
-    /* ===== 关联资产（v0.3 挂载融合）：表单内按 模型/数据集/字段/指标/维度 五个页签勾选，
+    /* ===== 关联资产（v0.3 挂载融合）：表单内按 语义模型/语义对象/语义属性/指标/维度 五个页签勾选，
        候选按所选数据域过滤；生效范围即关联结果本身（关联了什么就生效于什么） ===== */
-    /* 挂载类型（批量设置关联与表单自动推荐共用）：value / label / desc */
+    /* 挂载类型（批量设置关联与表单自动推荐共用）：value / label / desc
+       需求调整：tab 更名 —— 语义模型 / 语义对象 / 语义属性（原 模型 / 数据集 / 字段），指标 / 维度不变 */
     const BATCH_MOUNT_TYPES = [
-      { value: "model", label: "模型", desc: "业务模型节点" },
-      { value: "dataset", label: "数据集", desc: "模型下的数据集" },
-      { value: "field", label: "字段", desc: "数据集下的字段" },
+      { value: "model", label: "语义模型", desc: "业务模型节点" },
+      { value: "dataset", label: "语义对象", desc: "模型下的数据集" },
+      { value: "field", label: "语义属性", desc: "数据集下的字段" },
       { value: "metric", label: "指标", desc: "已发布的业务指标" },
       { value: "dimension", label: "维度", desc: "可作分组维度的字段" },
     ];
@@ -4015,13 +3633,13 @@
     const FORM_MATCH_RULES = [
       "精确命中：术语名称或同义词与资源名称完全一致，优先推荐",
       "包含命中：资源名包含术语名（或术语名包含资源名）次之，同义词包含再次之",
-      `类型兜底：都没命中时，按 模型 / 数据集 / 字段 / 指标 / 维度 五类取该数据域下的同类资源，每类最多 ${BATCH_FALLBACK_LIMIT} 个`,
+      `类型兜底：都没命中时，按 语义模型 / 语义对象 / 语义属性 / 指标 / 维度 五类取该数据域下的同类资源，每类最多 ${BATCH_FALLBACK_LIMIT} 个`,
       `数量上限：单条术语最多推荐 ${BATCH_HIT_LIMIT} 个资源，已关联过的资源自动跳过`,
     ];
     const FORM_MOUNT_TYPES = [
-      { type: "model", label: "模型" },
-      { type: "dataset", label: "数据集" },
-      { type: "field", label: "字段" },
+      { type: "model", label: "语义模型" },
+      { type: "dataset", label: "语义对象" },
+      { type: "field", label: "语义属性" },
       { type: "metric", label: "指标" },
       { type: "dimension", label: "维度" },
     ];
@@ -4227,8 +3845,6 @@
       if (firstHitTab) activeFormMountTab = firstHitTab.type;
       renderFormMountChips();
       renderFormMountPanel();
-      /* 值域绑定的字段候选来自关联资产，推荐后同步刷新 */
-      renderValueBindingRows();
       setTip(`已按推荐规则勾选 ${added.length} 个资产并置顶展示，可逐个取消勾选`);
       return added.length;
     }
@@ -4236,12 +3852,10 @@
     /* 需求：已选资产不再用上方 chips 展示 —— 统一在各类型列表内置顶标出（淡蓝底、可取消勾选）。
        该函数保留原名与调用点（多处依赖其刷新联动），内部改为直接刷新列表 */
     function renderFormMountChips() {
-      /* 关联资产变化 → 同步值域绑定锁定状态（勾选即解锁，清空即锁定） */
-      syncValueBindingLockState();
       renderFormMountPanel();
     }
 
-    /* 页签：模型 / 数据集 / 字段 / 指标 / 维度，各显示已选数量 */
+    /* 页签：语义模型 / 语义对象 / 语义属性 / 指标 / 维度，各显示已选数量 */
     function renderFormMountTabs() {
       const tabsEl = document.getElementById("termFormMountTabs");
       if (!tabsEl) return;
@@ -4294,8 +3908,8 @@
           </label>`;
       const emptyTips = {
         model: "当前数据域下没有可选的模型，可调整数据域",
-        dataset: "请先在「模型」页签勾选模型，数据集来自已勾选的模型",
-        field: "请先在「模型 / 数据集」页签勾选，字段来自已勾选的模型 / 数据集",
+        dataset: "请先在「语义模型」页签勾选模型，数据集来自已勾选的模型",
+        field: "请先在「语义模型 / 语义对象」页签勾选，字段来自已勾选的模型 / 数据集",
         dimension: "当前范围内没有可选的维度，可勾选模型或调整数据域",
         metric: "当前范围内没有可选的指标，可勾选模型或调整数据域",
       };
@@ -4335,8 +3949,6 @@
         /* 需求：勾选变化必须重绘列表 —— 勾上模型/数据集会扩大字段/维度/数据集的候选来源，
            取消则收缩；已选项置顶展示也依赖重绘（change 事件，无输入焦点问题） */
         renderFormMountPanel();
-        /* 值域绑定的字段候选来自关联资产（模型 / 数据集），勾选后同步刷新 */
-        renderValueBindingRows();
       });
     }
 
@@ -4344,8 +3956,6 @@
     function refreshFormMountCandidates() {
       renderFormMountChips();
       renderFormMountPanel();
-      /* 需求：所选模型变化 → 值域绑定里的「数据集字段」候选同步刷新 */
-      syncTypeDrivenRules();
       /* 开了自动推荐：数据域 / 模型范围变化后按当前填写内容重跑一次推荐 */
       if (formMountAuto && formMountAutoReady) recommendFormMounts({ silent: true });
     }
@@ -4353,7 +3963,7 @@
     /* 指标侧双写：挂载/取消挂载指标时同步 metric.termIds，
        保证指标编辑表单与术语引用统计一致（统一数据层过渡期的派生视图）
        注：MetricModule 未导出 writeMetrics，此处按其存储契约直写并派发更新事件 */
-    const METRIC_STORAGE_KEY = "glodon.biz-metrics.v7";
+    const METRIC_STORAGE_KEY = "glodon.biz-metrics.v8";
     function syncMetricTermLinks(prevMetricKeys, nextMetricKeys, termId) {
       if (!termId) return;
       const prev = new Set(prevMetricKeys.map((k) => String(k).split(":").slice(1).join(":")));
@@ -4575,14 +4185,7 @@
             })
             .join("；")}</span></div>`
         );
-        const bindings = hits.flatMap((h) => (h.term.valueBindings || []).map((b) => ({ ...b, termName: h.term.name })));
-        steps.push(
-          `<div class="term-sim-step"><span class="no">3</span><span><b>值域绑定</b>：${
-            bindings.length
-              ? bindings.map((b) => `「${escapeHtml(b.termName)}」→ <b>${escapeHtml(valueBindingText(b))}</b>`).join("；")
-              : "命中的术语均未配置值域绑定，条件列将以占位符输出（可在术语表单补配置）"
-          }</span></div>`
-        );
+        /* 需求调整：原第 3 步「值域绑定」展示已随功能移除，步骤顺延 */
         /* 路由范围取决于「关联资产 → 模型」：关联了什么模型就在什么模型内生效 */
         const modelNames = [
           ...new Set(
@@ -4592,7 +4195,7 @@
           ),
         ];
         steps.push(
-          `<div class="term-sim-step"><span class="no">4</span><span><b>语义模型路由</b>：${modelNames.length ? `命中术语关联了模型「${escapeHtml(modelNames.join("、"))}」，Schema 裁剪至该模型` : "命中术语未关联模型，将在当前数据域下模糊路由（可在「关联资产」中挂载模型以缩小范围）"}</span></div>`
+          `<div class="term-sim-step"><span class="no">3</span><span><b>语义模型路由</b>：${modelNames.length ? `命中术语关联了模型「${escapeHtml(modelNames.join("、"))}」，Schema 裁剪至该模型` : "命中术语未关联模型，将在当前数据域下模糊路由（可在「关联资产」中挂载模型以缩小范围）"}</span></div>`
         );
       } else {
         steps.push(
@@ -4622,21 +4225,19 @@
         sqlEl.innerHTML = `<span class="kw">-- 复用已验证查询（${escapeHtml(verified.termName)}）</span>\n${escapeHtml(verified.item.sql)}`;
         return;
       }
-      /* SQL 拼装（演示级） */
+      /* SQL 拼装（演示级）—— 需求调整：值域绑定已移除，度量 / 分组字段改用术语名占位 */
       const metricHit = hits.find((h) => h.term.termType === "metric");
-      const filterHits = hits.filter((h) => ["filter", "dimension"].includes(h.term.termType) && (h.term.valueBindings || []).length);
       const dimensionHit = hits.find((h) => h.term.termType === "dimension");
       const wheres = [];
-      filterHits.forEach((h) => (h.term.valueBindings || []).forEach((b) => wheres.push(valueBindingSql(b))));
       if (timeCond) wheres.push(timeCond.replace("<时间字段>", "stat_month"));
-      const metricField = metricHit?.term.valueBindings?.[0]?.field || "<度量字段>";
+      const metricField = metricHit?.term.name || "<度量字段>";
       const modelName =
         (metricHit?.term.mounts || []).filter((m) => m.type === "model").map((m) => m.name)[0] || "<模型>";
       sqlEl.hidden = false;
       sqlEl.innerHTML =
         `<span class="kw">SELECT</span> SUM(t.${escapeHtml(metricField)}) AS total\n` +
         `<span class="kw">FROM</span> ${escapeHtml(modelName)} t\n` +
-        (dimensionHit ? `<span class="kw">GROUP BY</span> t.${escapeHtml(dimensionHit.term.valueBindings?.[0]?.field || dimensionHit.term.name)}\n` : "") +
+        (dimensionHit ? `<span class="kw">GROUP BY</span> t.${escapeHtml(dimensionHit.term.name)}\n` : "") +
         (wheres.length ? `<span class="kw">WHERE</span> ${escapeHtml(wheres.join("\n  AND "))}` : `<span class="kw">WHERE</span> <span style="color:#8899bb;">-- 无过滤条件</span>`);
       /* 词汇缺口 */
       const gaps = leftovers.filter((frag) => !hits.some((h) => frag.includes(h.word)));
@@ -5148,6 +4749,18 @@
         switchDetailTab(tabBtn.dataset.termDetailTab);
         return;
       }
+      /* 需求：冲突块展开 / 收起（多于一条默认收起，只显示第一条） */
+      const conflictToggle = event.target.closest("[data-conflict-toggle]");
+      if (conflictToggle) {
+        const banner = conflictToggle.closest(".term-conflict-banner");
+        const list = banner?.querySelector(".term-conflict-list");
+        if (list) {
+          const collapsed = list.classList.toggle("is-collapsed");
+          const hiddenCount = Math.max(list.children.length - 1, 0);
+          conflictToggle.textContent = collapsed ? `展开其余 ${hiddenCount} 条 ▾` : "收起 ▴";
+        }
+        return;
+      }
       const typeChip = event.target.closest("[data-detail-mount-type]");
       if (typeChip) {
         detailMountType = typeChip.dataset.detailMountType || "";
@@ -5207,36 +4820,34 @@
       else if (legacyDrawerEl && !legacyDrawerEl.hidden) closeDetailLegacy();
     });
 
-    /* 智能消费端应用演示种子：让「智能消费端应用模拟」开箱即可演示完整的多态路由链路 */
+    /* 智能消费端应用演示种子：让「智能消费端应用模拟」开箱即可演示完整的多态路由链路
+       需求调整（v1124 建筑场景）：演示术语换为工程口径（区域/签约率/月份），与正式术语不重名 */
     const ASK_DEMO_TERMS = [
       {
-        name: "华东区",
+        name: "华东区域",
         termType: "filter",
         synonyms: "华东地区",
         description: "华东大区口径：上海(31)、江苏(32)、浙江(33)、安徽(34)",
-        domain: "收入管理",
-        domains: ["收入管理"],
-        valueBindings: [{ field: "org_code", op: "IN", value: "('31','32','33','34')" }],
+        domain: "收入域",
+        domains: ["收入域"],
         online: true,
       },
       {
-        name: "合同总销售额",
+        name: "签约率",
         termType: "metric",
-        synonyms: "合同销售额",
-        description: "合同金额合计，不含税口径",
-        domain: "收入管理",
-        domains: ["收入管理"],
-        valueBindings: [{ field: "contract_amt", op: "SUM", value: "" }],
+        synonyms: "签约完成率",
+        description: "合同额 / 目标额，同一业务时间口径",
+        domain: "收入域",
+        domains: ["收入域"],
         online: true,
       },
       {
         name: "统计月份",
         termType: "dimension",
-        synonyms: "月份,账期",
-        description: "按月分组的时间维度",
-        domain: "收入管理",
-        domains: ["收入管理"],
-        valueBindings: [{ field: "stat_month", op: "=", value: "" }],
+        synonyms: "月份,业务月",
+        description: "按确收归属月份分组的时间维度",
+        domain: "收入域",
+        domains: ["收入域"],
         online: true,
       },
     ];
@@ -5363,10 +4974,10 @@
     }
 
     /* ===== 术语 → 语义桥（智能消费端应用运行时消费） =====
-       对应「术语绑定」的三类信息：
+       对应「术语绑定」的两类信息：
          概念绑定 = termType + mounts（术语锚定到指标/维度/字段/模型）
-         值绑定   = valueBindings（枚举值集 / 条件表达式）
-         注：值层级（parentTermId / 上下级）已移除，不再下发层级关系 */
+         注：值绑定（valueBindings）已随值域绑定功能移除，不再下发；
+             值层级（parentTermId / 上下级）已移除，不再下发层级关系 */
     function termBridgeEntry(term) {
       const meta = termTypeMeta(term.termType);
       return {
@@ -5386,16 +4997,6 @@
         modelNames: termModelList(term),
         project: term.project || currentProject(),
         online: term.online !== false,
-        valueBindings: (term.valueBindings || []).map((b) => ({
-          mode: b.mode || "expr",
-          field: b.field || "",
-          op: b.op || "=",
-          value: b.value || "",
-          values: b.values || [],
-          aliases: b.aliases || [],
-          text: valueBindingText(b),
-          sql: valueBindingSql(b),
-        })),
         mounts: (term.mounts || []).map((m) => ({
           type: m.type || "",
           name: m.name || "",
@@ -5593,6 +5194,17 @@
     return {
       render,
       readTerms: () => [...terms],
+      /* 需求 7.4/7.5：外部直写 localStorage（文档解析草稿审核入库）后，重载内存数组并重渲染，
+         保证术语列表、术语详情、语义桥推送都能立即看到新入库术语（数据前后流程走通） */
+      reload() {
+        const fresh = readTerms(domainLabels(), currentProject()) || [];
+        terms.length = 0;
+        terms.push(...fresh.map((item) => ({ ...item })));
+        bumpDetailCache();
+        render();
+        try { pushTermsToBridge(terms); } catch (_err) { /* ignore */ }
+        return terms.length;
+      },
       ensureFieldMountDemoTerms,
       readOnlineTerms: (project) =>
         terms.filter(
@@ -5839,6 +5451,49 @@
       DEFAULT_PROJECT,
     };
   }
+
+  /* 文档解析术语：确认关联资产（写入 mounts 语义）/ 转策略提议 */
+  window.__confirmTermAsset = function (termId, idx) {
+    const terms = readTerms() || [];
+    const term = terms.find((t) => t.id === termId);
+    if (!term || !Array.isArray(term.suggestAssets)) return;
+    const rec = term.suggestAssets.filter((r) => !(term.dismissedAssets || []).includes(r.ref))[idx];
+    if (!rec) return;
+    term.dismissedAssets = (term.dismissedAssets || []).concat(rec.ref);
+    term.modelNames = term.modelNames || [];
+    if (rec.kind === "field") {
+      const map = readFieldTermMap ? readFieldTermMap() : {};
+      const key = rec.ref;
+      (map[key] = map[key] || []);
+      if (!map[key].includes(term.name)) map[key].push(term.name);
+      if (typeof writeFieldTermMap === "function") writeFieldTermMap(map);
+    }
+    writeTerms(terms);
+    try { global.dispatchEvent(new CustomEvent("biz-term-asset-confirmed", { detail: { termId, ref: rec.ref } })); } catch (_e) {}
+    try { render(); } catch (_e2) { try { global.renderGlossaryGraphIfDirty?.(); } catch (_e3) {} }
+  };
+  window.__termToProposal = function (termId) {
+    const terms = readTerms() || [];
+    const term = terms.find((t) => t.id === termId);
+    if (!term) return;
+    try {
+      window.dispatchEvent(new CustomEvent("biz-term-to-proposal", { detail: { termId: term.id, name: term.name, rule: term.rule || term.definition || "", sourceDoc: term.sourceDoc || "" } }));
+    } catch (_e) {}
+    const tip = global.document?.querySelector(".toast, .tip, #tip");
+    if (tip) { tip.textContent = "已提交权限中心生成策略提议（Agent 仅生成提议，需人工审批）"; tip.classList?.add?.("show"); }
+    else { try { global.console?.warn?.("[term→proposal] 已提交权限中心生成策略提议"); } catch (_e2) {} }
+  };
+
+  /* 权限策略草稿标签点击 → 术语中心「待审核」页签（需求调整：原「权限策略草稿」页签已下线，策略草稿在待审核列表追溯） */
+  global.addEventListener("click", (ev) => {
+    const flag = ev.target.closest(".term-policy-flag");
+    if (!flag || !flag.dataset.policyJump) return;
+    try {
+      global.BizMetricUI?.switchCatalog?.("term");
+      const rvTab = global.document.getElementById("glossaryTabReview");
+      if (rvTab) rvTab.click();
+    } catch (_e) {}
+  });
 
   global.TermModule = {
     mount,

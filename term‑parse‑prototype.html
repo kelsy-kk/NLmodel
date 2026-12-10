@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh‑CN">
+<head>
+<meta charset="UTF‑8" />
+<meta name="viewport" content="width=device‑width, initial‑scale=1.0"/>
+<title>术语&权限文档解析原型</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font‑awesome@4.7.0/css/font‑awesome.min.css">
+<script>
+tailwind.config={
+  theme:{
+    extend:{
+      colors:{
+        primary:'#165DFF',
+        danger:'#F53F3F',
+        success:'#00B42A',
+        warn:'#FF7D00',
+        gray:'#86909C'
+      }
+    }
+  }
+}
+</script>
+<style>
+.page{display:none;}
+.page.active{display:block;}
+.modal{background:rgba(0,0,0,0.4);display:none;}
+.modal.open{display:flex;}
+.tab‑btn{padding:8px 16px;border‑bottom:2px solid transparent;cursor:pointer;}
+.tab‑btn.active{border‑color:#165DFF;color:#165DFF;}
+.badge‑high{background:#D1FAE5;color:#065F46;padding:2px 6px;border‑radius:4px;font‑size:12px;}
+.badge‑mid{background:#FFF7E6;color:#B45309;padding:2px 6px;border‑radius:4px;font‑size:12px;}
+.badge‑low{background:#FEE2E2;color:#B91C1C;padding:2px 6px;border‑radius:4px;font‑size:12px;}
+</style>
+</head>
+<body class="bg‑slate‑100 text‑slate‑700">
+<div class="flex h‑screen overflow‑hidden">
+  <aside class="w‑56 bg‑white border‑r border‑slate‑200 flex flex‑col">
+    <div class="p‑4 border‑b font‑bold text‑lg text‑primary">语义资产原型</div>
+    <nav class="p‑2">
+      <div class="menu‑item py‑2 px‑3 rounded hover:bg‑blue‑50 cursor‑pointer" data‑target="page‑doc‑center">
+        <i class="fa fa‑file‑text‑o mr‑2"></i>文档中心
+      </div>
+      <div class="menu‑item py‑2 px‑3 rounded hover:bg‑blue‑50 cursor‑pointer" data‑target="page‑term‑audit">
+        <i class="fa fa‑book mr‑2"></i>术语中心‑待审核
+      </div>
+      <div class="menu‑item py‑2 px‑3 rounded hover:bg‑blue‑50 cursor‑pointer" data‑target="page‑policy‑detail">
+        <i class="fa fa‑shield mr‑2"></i>权限策略详情
+      </div>
+    </nav>
+  </aside>
+
+  <main class="flex‑1 overflow‑auto relative">
+    <!-- Page1 文档中心 -->
+    <div id="page‑doc‑center" class="page active p‑6">
+      <div class="flex justify‑between items‑center mb‑4">
+        <h2 class="text‑xl font‑semibold">文档中心</h2>
+        <button class="bg‑primary text‑white px‑3 py‑1.5 rounded" onclick="openDocUploadModal()">
+          <i class="fa fa‑plus mr‑1"></i>上传文档
+        </button>
+      </div>
+      <div class="bg‑white rounded shadow overflow‑auto">
+        <table class="w‑full text‑sm">
+          <thead class="bg‑slate‑50">
+            <tr>
+              <th class="text‑left p‑3 border‑b">文档名称</th>
+              <th class="text‑left p‑3 border‑b">业务域</th>
+              <th class="text‑left p‑3 border‑b">版本</th>
+              <th class="text‑left p‑3 border‑b">智能解析</th>
+              <th class="text‑left p‑3 border‑b">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border‑b">
+              <td class="p‑3">数据权限管理规范V3.pdf</td>
+              <td class="p‑3">成本域</td>
+              <td class="p‑3">V3</td>
+              <td class="p‑3"><span class="text‑success">已开启</span></td>
+              <td class="p‑3 space‑x‑2">
+                <a class="text‑primary cursor‑pointer">查看</a>
+                <a class="text‑primary cursor‑pointer" onclick="switchPage('page‑term‑audit')">查看解析草稿</a>
+                <a class="text‑primary cursor‑pointer">上传新版本</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Page2 术语中心‑待审核 -->
+    <div id="page‑term‑audit" class="page p‑6">
+      <div class="flex justify‑between items‑center mb‑4">
+        <h2 class="text‑xl font‑semibold">术语中心｜待审核草稿</h2>
+      </div>
+      <div class="bg‑white rounded shadow">
+        <div class="flex border‑b">
+          <div class="tab‑btn active" data‑tab="tab‑biz">业务术语草稿</div>
+          <div class="tab‑btn" data‑tab="tab‑policy">权限术语草稿</div>
+        </div>
+        <!-- Tab 业务术语草稿 -->
+        <div id="tab‑biz" class="p‑4 tab‑panel">
+          <div class="space‑y‑4">
+            <div class="border rounded p‑4">
+              <div class="flex justify‑between">
+                <div>
+                  <div class="font‑semibold">项目成本</div>
+                  <div class="text‑sm text‑gray mt‑1">定义：项目全周期发生各类直接、间接成本合计</div>
+                </div>
+                <span class="badge‑high">置信度：高</span>
+              </div>
+              <div class="mt‑2 text‑sm">
+                <div>来源文档：<a class="text‑primary cursor‑pointer">数据权限管理规范V3.pdf(V3)</a></div>
+                <div>业务域：成本域 <button class="text‑primary text‑sm" onclick="openEditDomainModal()">修改</button></div>
+                <div>推荐关联资产：造价主模型 / 数据集：成本明细 / 字段：项目总成本</div>
+              </div>
+              <div class="mt‑3 space‑x‑2">
+                <button class="border px‑3 py‑1 rounded">预览原文片段</button>
+                <button class="border px‑3 py‑1 rounded">编辑</button>
+                <button class="bg‑success text‑white px‑3 py‑1 rounded">通过</button>
+                <button class="bg‑danger text‑white px‑3 py‑1 rounded">驳回</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Tab 权限术语草稿 -->
+        <div id="tab‑policy" class="p‑4 tab‑panel hidden">
+          <div class="space‑y‑4">
+            <div class="border rounded p‑4">
+              <div class="flex justify‑between">
+                <div>
+                  <div class="font‑semibold">财务人员仅可查看本部门数据</div>
+                  <div class="text‑sm text‑gray mt‑1">规则描述：财务角色人员只能查看所属一级部门对应业务数据</div>
+                </div>
+                <span class="badge‑mid">置信度：中</span>
+              </div>
+              <div class="mt‑2 text‑sm">
+                <div>来源文档：<a class="text‑primary cursor‑pointer">数据权限管理规范V3.pdf(V3)</a></div>
+                <div>业务域：成本域 <button class="text‑primary text‑sm" onclick="openEditDomainModal()">修改</button></div>
+                <div>推荐关联资产：管控类数据模型‑问数 / 数据集：主数据实收</div>
+              </div>
+              <div class="mt‑3 space‑x‑2">
+                <button class="border px‑3 py‑1 rounded">预览原文片段</button>
+                <button class="border px‑3 py‑1 rounded">编辑</button>
+                <button class="bg‑success text‑white px‑3 py‑1 rounded" onclick="openPolicyTermPassModal()">通过</button>
+                <button class="bg‑danger text‑white px‑3 py‑1 rounded">驳回</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page3 权限策略详情页（带溯源来源） -->
+    <div id="page‑policy‑detail" class="page p‑6">
+      <div class="flex justify‑between items‑center mb‑4">
+        <h2 class="text‑xl font‑semibold">权限策略详情【草稿‑未发布】</h2>
+      </div>
+      <div class="bg‑white rounded shadow p‑4 space‑y‑4">
+        <div class="border‑b pb‑3">
+          <div class="text‑sm text‑gray mb‑2">📎来源溯源（来自术语解析）</div>
+          <div>来源类型：术语解析生成草稿</div>
+          <div>关联权限术语ID：PT‑0001｜<a class="text‑primary cursor‑pointer">跳转到权限术语</a></div>
+          <div>来源文档ID：DOC‑003｜<a class="text‑primary cursor‑pointer">跳转到文档中心原文</a></div>
+        </div>
+        <div>
+          <label class="text‑sm text‑gray">策略名称</label>
+          <input class="w‑full border rounded px‑2 py‑1 mt‑1" value="财务人员仅可查看本部门数据">
+        </div>
+        <div>
+          <label class="text‑sm text‑gray">候选挂载资产</label>
+          <div class="border rounded p‑2 mt‑1">管控类数据模型‑问数 / 数据集：主数据实收</div>
+        </div>
+        <div>
+          <label class="text‑sm text‑gray">预生成过滤条件（AI解析，需人工核对）</label>
+          <textarea class="w‑full border rounded p‑2 h‑20 mt‑1">所属一级部门id IN {{user.一级部门id}}</textarea>
+        </div>
+        <div class="border‑t pt‑3">
+          <div class="text‑sm mb‑2">仿真测试：<span class="text‑danger">未执行仿真测试</span></div>
+          <button class="border px‑3 py‑1.5 rounded">打开仿真面板执行测试</button>
+          <div class="mt‑3">
+            <button id="btn‑publish‑policy" class="bg‑gray text‑white px‑3 py‑1.5 rounded cursor‑not‑allowed" disabled>上线生效（需完成仿真）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal：文档上传弹窗 -->
+    <div id="modal‑doc‑upload" class="modal fixed inset‑0 items‑center justify‑center z‑30">
+      <div class="bg‑white w‑[540px] rounded‑lg p‑5">
+        <div class="flex justify‑between mb‑3">
+          <h3 class="font‑semibold">上传文档(PDF/Word/Excel)</h3>
+          <i class="fa fa‑times cursor‑pointer" onclick="closeDocUploadModal()"></i>
+        </div>
+        <div class="space‑y‑3 text‑sm">
+          <div>
+            <label>选择业务域</label>
+            <select class="w‑full border rounded px‑2 py‑1 mt‑1">
+              <option>成本域</option>
+              <option>收入域</option>
+              <option>物资域</option>
+            </select>
+          </div>
+          <div>
+            <label>选择文件</label>
+            <div class="border‑dashed border rounded p‑4 mt‑1 text‑center">点击选择或拖拽文件到此处</div>
+          </div>
+          <div class="flex items‑center gap‑2 mt‑2">
+            <input type="checkbox" id="chk‑parse">
+            <label for="chk‑parse">开启智能解析：提取业务术语&权限规则（默认关闭）</label>
+          </div>
+          <div class="text‑xs text‑gray">开启后会生成草稿至术语中心，全部需要人工审核才会正式入库</div>
+        </div>
+        <div class="flex justify‑end mt‑4 space‑x‑2">
+          <button class="border px‑3 py‑1 rounded" onclick="closeDocUploadModal()">取消</button>
+          <button class="bg‑primary text‑white px‑3 py‑1 rounded">确认上传</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal：修改业务域弹窗 -->
+    <div id="modal‑edit‑domain" class="modal fixed inset‑0 items‑center justify‑center z‑30">
+      <div class="bg‑white w‑[420px] rounded‑lg p‑5">
+        <div class="flex justify‑between mb‑3">
+          <h3 class="font‑semibold">修改业务域</h3>
+          <i class="fa fa‑times cursor‑pointer" onclick="closeEditDomainModal()"></i>
+        </div>
+        <div>
+          <label class="text‑sm text‑gray">业务域（复用BusinessNavTree域列表）</label>
+          <select class="w‑full border rounded px‑2 py‑1 mt‑1">
+            <option>成本域</option>
+            <option>收入域</option>
+            <option>物资域</option>
+            <option>支出域</option>
+          </select>
+        </div>
+        <div class="flex justify‑end mt‑4">
+          <button class="bg‑primary text‑white px‑3 py‑1 rounded">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal：权限术语审核通过弹窗 -->
+    <div id="modal‑policy‑pass" class="modal fixed inset‑0 items‑center justify‑center z‑30">
+      <div class="bg‑white w‑[520px] rounded‑lg p‑5">
+        <div class="flex justify‑between mb‑3">
+          <h3 class="font‑semibold">权限术语审核通过</h3>
+          <i class="fa fa‑times cursor‑pointer" onclick="closePolicyTermPassModal()"></i>
+        </div>
+        <div class="text‑sm space‑y‑2">
+          <p>✅权限术语已正式入库术语中心。</p>
+          <p>🔔系统已在【权限策略中心】生成<span class="text‑warn font‑semibold">未发布策略草稿</span>。</p>
+          <p class="text‑danger">⚠️草稿不会自动上线生效，请务必完成核对配置 + 仿真测试，再手动上线。</p>
+        </div>
+        <div class="flex justify‑end mt‑4 space‑x‑2">
+          <button class="border px‑3 py‑1 rounded" onclick="closePolicyTermPassModal()">稍后处理</button>
+          <button class="bg‑primary text‑white px‑3 py‑1 rounded" onclick="gotoPolicyDraft()">前往权限策略中心核对草稿</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+//页面切换
+function switchPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+document.querySelectorAll('.menu‑item').forEach(el=>{
+  el.onclick=()=>switchPage(el.dataset.target);
+})
+
+//tab切换
+document.querySelectorAll('.tab‑btn').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.tab‑btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const tabId=btn.dataset.tab;
+    document.querySelectorAll('.tab‑panel').forEach(p=>p.classList.add('hidden'));
+    document.getElementById(tabId).classList.remove('hidden');
+  }
+})
+
+//弹窗
+function openDocUploadModal(){document.getElementById('modal‑doc‑upload').classList.add('open');}
+function closeDocUploadModal(){document.getElementById('modal‑doc‑upload').classList.remove('open');}
+
+function openEditDomainModal(){document.getElementById('modal‑edit‑domain').classList.add('open');}
+function closeEditDomainModal(){document.getElementById('modal‑edit‑domain').classList.remove('open');}
+
+function openPolicyTermPassModal(){document.getElementById('modal‑policy‑pass').classList.add('open');}
+function closePolicyTermPassModal(){document.getElementById('modal‑policy‑pass').classList.remove('open');}
+
+function gotoPolicyDraft(){
+  closePolicyTermPassModal();
+  switchPage('page‑policy‑detail');
+}
+</script>
+</body>
+</html>
