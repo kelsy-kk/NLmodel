@@ -3035,6 +3035,12 @@
       padding: 12px 16px 24px;
     }
     .field-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    /* 需求（v1211）：搜索框 + 批量删除上移到「关联设置 / 属性设置」同一行，仅在属性设置激活时显示 */
+    .field-toolbar[hidden] { display: none; }
+    .model-tabs > .field-toolbar { margin: 0 12px 0 auto; flex: 0 0 auto; }
+    .model-tabs > .field-toolbar .field-search { flex: 0 0 280px; max-width: 280px; }
+    .model-tabs > .field-toolbar .field-search-summary { flex: 0 0 auto; white-space: nowrap; }
+    .model-tabs > .field-toolbar .field-batch-delete { flex: 0 0 auto; white-space: nowrap; }
     .field-search { position: relative; display: flex; align-items: center; flex: 1; max-width: 420px; }
     .field-search input { width: 100%; height: 32px; padding: 0 30px 0 10px; border: 1px solid #d9dee8; border-radius: 6px; background: #fff; font-size: 13px; }
     .field-search span { position: absolute; right: 10px; color: #98a2b3; pointer-events: none; }
@@ -4229,15 +4235,80 @@
     .restored-fields .field-group-title { gap: 8px; }
     .restored-group-phys { margin-left: auto; font-size: 11.5px; color: #98a2b3; font-weight: 400; font-family: monospace; }
     .restored-fields-empty { padding: 18px; text-align: center; color: #98a2b3; font-size: 12.5px; }
-    /* 需求（v1209）：属性设置多表选项卡 —— 选项卡组件固定在字段区右侧，标签上下排布、文字竖排（书脊样式）；
-       margin-left:auto 保证搜索隐藏全部分组时选项卡仍贴右（flex 无可见弹性子项时会掉回行首） */
-    .restored-fields:has(.restored-table-tabs) { display: flex; flex-direction: row; gap: 12px; align-items: stretch; min-height: 0; }
-    .restored-table-tabs { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; width: 40px; margin: 0 0 0 auto; align-self: stretch; }
-    .restored-table-tab { border: 1px solid #d6e2f5; background: #fff; border-radius: 5px; min-height: 88px; padding: 10px 0; font-size: 12.5px; color: #475467; cursor: pointer; writing-mode: vertical-rl; letter-spacing: 2px; overflow: hidden; }
+    /* 需求（v1211）：属性设置多表数据面板 —— 占据右侧布局空间、上下铺满属性设置区，不悬浮；
+       展开态：240px 占位面板 + 横排标签卡片；收起态：40px 竖向书脊贴边（标签竖排文字） */
+    .restored-fields:has(.restored-table-tabs) {
+      display: flex; flex-direction: row; align-items: stretch;
+      position: relative; width: 100%; min-height: 100%;
+    }
+    .restored-fields:has(.restored-table-tabs) .restored-field-group {
+      flex: 1 1 auto; min-width: 0; margin-bottom: 0; overflow-x: auto;
+    }
+    /* 展开面板占位时压缩左侧表格：百分比列宽随容器自适应，8 列全部可见、不再横向滚动遮挡 */
+    .restored-fields:has(.restored-table-tabs) .field-table { min-width: 0; table-layout: fixed; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-check     { width: 7%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-index     { width: 7%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-name      { width: 15%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-alias     { width: 16%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-type      { width: 11%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-parent-id { width: 12%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-semantic  { width: 19%; }
+    .restored-fields:has(.restored-table-tabs) .field-table .col-switch    { width: 13%; }
+    .restored-fields:has(.restored-table-tabs) .field-table td { overflow: hidden; text-overflow: ellipsis; }
+    .restored-field-group { margin-bottom: 12px; }
+
+    /* 数据表面板：展开态 240px 占位，收起态 40px 竖排书脊；高度随属性设置区上下铺满 */
+    .restored-table-panel {
+      flex: 0 0 240px; width: 240px; align-self: stretch;
+      display: flex; flex-direction: column;
+      background: #fff; border: 1px solid #e4e9f2; border-radius: 0;
+      overflow: hidden; transition: flex-basis .22s ease, width .22s ease;
+    }
+    .restored-panel-bar {
+      height: 36px; flex: 0 0 auto; display: flex; align-items: center;
+      padding: 0 12px; border-bottom: 1px solid #eef1f5;
+      background: #f8fafc;
+    }
+    .restored-panel-title { font-size: 12.5px; font-weight: 600; color: #344054; }
+
+    /* 切换把手：垂直居中；展开贴面板左缘(right=240)，收起贴书脊左缘(right=40) */
+    .restored-tabs-toggle {
+      position: absolute; right: 240px; top: 50%; transform: translateY(-50%);
+      width: 24px; height: 34px; padding: 0;
+      border: 1px solid #d6e2f5; border-radius: 0;
+      background: #fff; font-size: 15px; line-height: 1; color: #667085; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; z-index: 6;
+      transition: right .22s ease;
+    }
+    .restored-tabs-toggle:hover { border-color: #a9c8ef; color: #2e6bc6; }
+
+    /* 标签列表（展开态横排卡片）：跟随面板高度铺满、内容超出时内部滚动 */
+    .restored-table-tabs {
+      display: flex; flex-direction: column; gap: 6px;
+      flex: 1 1 auto; min-height: 0; padding: 10px; overflow: auto;
+    }
+    .restored-table-tab {
+      border: 1px solid #d6e2f5; background: #fff; border-radius: 0;
+      height: 38px; flex: 0 0 auto; padding: 0 12px; text-align: left;
+      font-size: 12.5px; color: #475467; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .restored-table-tab:hover { border-color: #a9c8ef; color: #2e6bc6; }
     .restored-table-tab.active { background: #eef4ff; color: #2e6bc6; border-color: #a9c8ef; font-weight: 600; }
-    .restored-fields:has(.restored-table-tabs) .restored-field-group { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
-    .restored-field-group { margin-bottom: 12px; }
+
+    /* ===== 收起态：40px 竖向书脊贴右，标签竖排文字上下排布，表格占回更多宽度 ===== */
+    .restored-fields.is-tabs-collapsed .restored-table-panel { flex-basis: 40px; width: 40px; }
+    .restored-fields.is-tabs-collapsed .restored-panel-bar { display: none; }
+    .restored-fields.is-tabs-collapsed .restored-tabs-toggle { right: 40px; }
+    .restored-fields.is-tabs-collapsed .restored-table-tabs {
+      flex-direction: column; flex-wrap: nowrap; gap: 6px;
+      padding: 8px 0; overflow: auto; align-items: stretch;
+    }
+    .restored-fields.is-tabs-collapsed .restored-table-tab {
+      width: 100%; height: auto; min-height: 88px; padding: 10px 0;
+      text-align: center; writing-mode: vertical-rl; letter-spacing: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: clip; flex: 0 0 auto;
+    }
 
     .field-group-title {
       height: 30px;
@@ -10038,6 +10109,14 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
               <div class="model-tabs">
                 <button class="model-tab active" type="button" data-model-tab="relation" title="定义两个语义对象之间的关系（来源：发现知识 · 对象关系候选）">关联设置</button>
                 <button class="model-tab" type="button" data-model-tab="fields" title="维护语义对象的属性；属性释义来自发现知识 · 属性释义候选">属性设置</button>
+                <div class="field-toolbar" hidden>
+                  <label class="field-search">
+                    <input id="fieldGlobalSearch" type="search" placeholder="搜索属性：中文名 / 英文名 / 属性释义" aria-label="搜索属性" />
+                    <span aria-hidden="true">⌕</span>
+                  </label>
+                  <span class="field-search-summary" id="fieldSearchSummary"></span>
+                  <button class="field-batch-delete" id="fieldBatchDeleteBtn" type="button">批量删除</button>
+                </div>
               </div>
               <div class="model-canvas model-pane domain-only" data-model-pane="relation">
                 <div class="empty-model-state">
@@ -10171,14 +10250,6 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
                 </section>
               </div>
               <div class="field-setting basic-fields-workspace model-pane" data-model-pane="fields" hidden>
-                <div class="field-toolbar">
-                  <label class="field-search">
-                    <input id="fieldGlobalSearch" type="search" placeholder="搜索属性：中文名 / 英文名 / 属性释义" aria-label="搜索属性" />
-                    <span aria-hidden="true">⌕</span>
-                  </label>
-                  <span class="field-search-summary" id="fieldSearchSummary"></span>
-                  <button class="field-batch-delete" id="fieldBatchDeleteBtn" type="button">批量删除</button>
-                </div>
                 <section class="field-group">
                   <div class="field-group-title">测试0001</div>
                   <table class="field-table">
@@ -27444,6 +27515,9 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
 
     function switchModelTab(tabName) {
       const isBasic = currentModelType === "基础模型";
+      /* 工具栏已上移至 model-tabs 同行：仅属性设置激活时显示 */
+      const fieldToolbar = document.querySelector(".model-tabs > .field-toolbar");
+      if (fieldToolbar) fieldToolbar.hidden = tabName !== "fields";
       if (tabName !== "relation") {
         closeBasicDataPreview();
       }
@@ -29922,8 +29996,8 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         }
       }
 
-      /* 3) 属性设置：多表选项卡（需求 v1209）—— 选项卡组件放在右侧上下（垂直）排布，默认展示第一个表的字段，点击切换；
-         单表时无选项卡栏，直接展示折叠卡（字段全部来源于字段清单），演示分组隐藏 */
+      /* 3) 属性设置：多表选项卡（需求 v1211）——默认横向标签栏（贴字段区右上），点「收起」还原 v1209 竖向书脊；
+         默认展示第一个表的字段，点击切换；单表时无选项卡栏，直接展示折叠卡，演示分组隐藏 */
       const fieldsPane = document.querySelector('.model-pane[data-model-pane="fields"]');
       if (fieldsPane && datasets.length) {
         const fwrap = document.createElement("div");
@@ -29933,21 +30007,34 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             const phys = String(ds.id || "").replace(/^ds-/, "") || ds.name;
             return `<button type="button" class="restored-table-tab${i === 0 ? " active" : ""}" data-tab-ds="${escapeHtml(ds.id || ds.name)}" title="${escapeHtml(phys)}">${escapeHtml(ds.name)}</button>`;
           }).join("");
-          /* 需求（v1209）：字段区在前、选项卡列在后（右侧）——竖排文字标签像书脊一样贴右 */
-          fwrap.innerHTML = datasets.map((ds, i) => buildRestoredFieldGroupHtml(ds, i === 0)).join("") + `<div class="restored-table-tabs">${tabs}</div>`;
+          /* 右侧抽屉式浮层面板：覆盖在字段表格上，箭头贴在面板左缘；收起时整块向右滑出 */
+          fwrap.innerHTML = datasets.map((ds, i) => buildRestoredFieldGroupHtml(ds, i === 0)).join("")
+            + `<aside class="restored-table-panel" aria-label="数据表面板">`
+            + `<div class="restored-panel-bar"><span class="restored-panel-title">数据表</span></div>`
+            + `<div class="restored-table-tabs">${tabs}</div>`
+            + `</aside>`
+            + `<button type="button" class="restored-tabs-toggle" data-restored-tabs-toggle aria-expanded="true" aria-label="收起面板" title="收起面板">›</button>`;
         } else {
           fwrap.innerHTML = datasets.map((ds) => buildRestoredFieldGroupHtml(ds, true)).join("");
         }
-        /* Bug 修复：恢复分组必须插在 field-toolbar（搜索/批量删除）之后，prepend 会把工具栏挤到表格下方；
+        /* 工具栏已上移至 model-tabs 同行，恢复分组直接置于字段区顶部；
            演示分组隐藏打上 restored-hidden 标记——搜索清空时不得再把它们显示回来（否则初始化表始终残留） */
-        const toolbar = fieldsPane.querySelector(":scope > .field-toolbar");
-        if (toolbar) toolbar.insertAdjacentElement("afterend", fwrap);
-        else fieldsPane.prepend(fwrap);
+        fieldsPane.prepend(fwrap);
         [...fieldsPane.children].forEach((n) => {
           if (n !== fwrap && n.classList.contains("field-group") && !n.hidden) { n.hidden = true; n.dataset.restoredHidden = "1"; }
         });
-        /* 选项卡切换：点击表名标签显示对应表字段，其余隐藏 */
         fwrap.addEventListener("click", (event) => {
+          /* 收起 / 展开：横向标签栏 ↔ 竖向书脊（仅切换形态，不影响当前选中表） */
+          const toggle = event.target.closest(".restored-tabs-toggle");
+          if (toggle) {
+            const collapsed = fwrap.classList.toggle("is-tabs-collapsed");
+            toggle.textContent = collapsed ? "‹" : "›";
+            toggle.title = collapsed ? "展开数据表面板" : "收起数据表面板";
+            toggle.setAttribute("aria-label", collapsed ? "展开面板" : "收起面板");
+            toggle.setAttribute("aria-expanded", String(!collapsed));
+            return;
+          }
+          /* 选项卡切换：点击表名标签显示对应表字段，其余隐藏 */
           const tab = event.target.closest(".restored-table-tab");
           if (!tab) return;
           const dsKey = tab.dataset.tabDs;
