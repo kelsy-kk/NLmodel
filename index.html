@@ -4260,6 +4260,7 @@
     /* 数据表面板：展开态 240px 占位，收起态 40px 竖排书脊；高度随属性设置区上下铺满 */
     .restored-table-panel {
       flex: 0 0 240px; width: 240px; align-self: stretch;
+      margin-left: auto; /* 搜索无匹配致字段组 hidden 时仍能贴右，不跑到左侧 */
       display: flex; flex-direction: column;
       background: #fff; border: 1px solid #e4e9f2; border-radius: 0;
       overflow: hidden; transition: flex-basis .22s ease, width .22s ease;
@@ -30041,6 +30042,8 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
           fwrap.querySelectorAll(".restored-table-tab").forEach((t) => t.classList.toggle("active", t === tab));
           fwrap.querySelectorAll(".restored-field-group").forEach((g) => {
             g.hidden = g.dataset.restoredDs !== dsKey;
+            /* 切表时清掉搜索隐藏标记，避免旧表残留标记在清空搜索时被恢复显示 */
+            delete g.dataset.fieldSearchHidden;
           });
           applyFieldGlobalSearch();
         });
@@ -31230,32 +31233,54 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
       if (!input) return;
       const q = input.value.trim().toLowerCase();
       let total = 0, shown = 0;
-      document.querySelectorAll('.model-pane[data-model-pane="fields"] .field-table tbody tr').forEach((row) => {
-        /* 恢复渲染隐藏的初始化演示表不参与搜索与统计（ Bug 修复：避免搜索后演示表残留）；
-           隐藏分组（含非激活选项卡、搜索隐藏）的行跳过，避免统计口径漂移 */
+      /* 搜索只作用于「当前激活的表」：多表选项卡下用激活 tab 的 data-tab-ds 锁定，
+         其余表由选项卡控制显隐，搜索不得隐藏/恢复它们，否则切表后清空搜索会让多表同时显示 */
+      const fw = document.querySelector(".restored-fields:has(.restored-table-tabs)");
+      const activeKey = fw?.querySelector(".restored-table-tab.active")?.dataset.tabDs;
+      const isRestoredMulti = !!activeKey;
+      const activeGroup = isRestoredMulti
+        ? [...fw.querySelectorAll(".restored-field-group")].find((g) => g.dataset.restoredDs === activeKey)
+        : null;
+      /* 参与搜索的行：恢复演示表排除；多表时仅当前激活表 */
+      const rows = [...document.querySelectorAll('.model-pane[data-model-pane="fields"] .field-table tbody tr')].filter((row) => {
         const group = row.closest(".field-group");
-        if (group?.dataset.restoredHidden) return;
-        if (group?.dataset.fieldSearchHidden) { total++; return; }
-        total++;
+        if (group?.dataset.restoredHidden) return false;
+        if (isRestoredMulti && group !== activeGroup) return false;
+        return true;
+      });
+      rows.forEach((row) => {
         const d = fieldRowInfo(row);
         const hit = !q || [d.en, d.zh, d.glossary, d.object, d.terms].join(" ").toLowerCase().includes(q);
+        total++;
         row.hidden = !hit;
         row.classList.toggle("is-search-hit", !!q && hit);
         if (hit) shown++;
       });
-      document.querySelectorAll('.model-pane[data-model-pane="fields"] .field-group').forEach((group) => {
-        /* 演示分组由恢复渲染管理显隐，搜索不得触碰；非激活的选项卡分组（hidden，无 fieldSearchHidden 标记）也不触碰 */
-        if (group.dataset.restoredHidden) return;
-        if (group.hidden && !group.dataset.fieldSearchHidden) return;
-        const visible = Array.from(group.querySelectorAll(".field-table tbody tr")).some((r) => !r.hidden);
+      /* 表显隐只针对当前激活表：无匹配隐藏并打标，有匹配/清空时恢复可见 */
+      if (activeGroup) {
+        const visible = rows.some((r) => !r.hidden);
         if (q && !visible) {
-          group.hidden = true;
-          group.dataset.fieldSearchHidden = "1";
-        } else if (group.dataset.fieldSearchHidden) {
-          delete group.dataset.fieldSearchHidden;
-          group.hidden = false;
+          activeGroup.hidden = true;
+          activeGroup.dataset.fieldSearchHidden = "1";
+        } else {
+          delete activeGroup.dataset.fieldSearchHidden;
+          activeGroup.hidden = false;
         }
-      });
+      } else {
+        /* 单表/演示分组：沿用原逻辑，仅恢复被搜索隐藏过的分组 */
+        document.querySelectorAll('.model-pane[data-model-pane="fields"] .field-group').forEach((group) => {
+          if (group.dataset.restoredHidden) return;
+          if (group.hidden && !group.dataset.fieldSearchHidden) return;
+          const visible = Array.from(group.querySelectorAll(".field-table tbody tr")).some((r) => !r.hidden);
+          if (q && !visible) {
+            group.hidden = true;
+            group.dataset.fieldSearchHidden = "1";
+          } else if (group.dataset.fieldSearchHidden) {
+            delete group.dataset.fieldSearchHidden;
+            group.hidden = false;
+          }
+        });
+      }
       if (summary) summary.textContent = q ? `找到 ${shown} / ${total} 个属性` : `共 ${total} 个属性`;
     }
     function openFieldDeleteModal() {
