@@ -5254,6 +5254,11 @@
     .disc-adopt-note { border: 1px solid #bcd9ff; background: #f0f7ff; color: #1d4ed8; border-radius: 4px; padding: 8px 10px; font-size: 12px; line-height: 1.6; }
     .disc-field-box { border: 1px solid #f0f2f5; background: #f8fafc; border-radius: 4px; padding: 8px 10px; font-size: 13px; color: #344054; }
     .disc-field-box--mono { font-family: Consolas, Menlo, monospace; font-size: 12px; color: #4e5969; word-break: break-all; }
+    /* 原始信号来源：按信息项拆成小卡片，标签浅蓝、正文通俗表述 */
+    .disc-origin-list { display: flex; flex-direction: column; gap: 6px; }
+    .disc-origin-item { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #eef1f5; border-radius: 5px; padding: 7px 9px; background: #fbfcfe; }
+    .disc-origin-item .oi-k { flex: 0 0 auto; min-width: 60px; font-size: 11.5px; font-weight: 600; color: #1677ff; background: #eaf3ff; border-radius: 3px; padding: 1px 6px; text-align: center; }
+    .disc-origin-item .oi-v { font-size: 12.5px; color: #344054; line-height: 1.6; word-break: break-word; }
     .disc-drawer-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #eef1f5; }
     .disc-panel.page-mode .disc-drawer-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; }
     .disc-drawer-foot .btn-clear-filter { min-width: 64px; }
@@ -5992,6 +5997,12 @@
     .td-mount-item:hover {
       border-color: #bfdbfe;
       box-shadow: 0 2px 8px rgba(22, 119, 255, 0.06);
+    }
+
+    /* 需求（v1211）：已挂载资产在详情清单呈选中态（勾选框选中 + 淡蓝底） */
+    .td-mount-item.is-checked {
+      background: #f5f9ff;
+      border-color: #bfdbfe;
     }
 
     .td-mount-check {
@@ -9032,8 +9043,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
 .disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(1){position:absolute;top:12px;right:12px;}
 .disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(2){width:calc(100% - 26px);font-size:13.5px;font-weight:600;line-height:1.4;}
 .disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(3){width:100%;font-size:11.5px;color:#667085;line-height:1.5;max-height:36px;overflow:hidden;margin:3px 0 5px;white-space:normal;}
-.disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(n+4):nth-child(-n+9){display:inline-block;margin-right:8px;font-size:11px;}
-.disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(10){width:100%;margin-top:7px;padding-top:7px!important;border-top:1px dashed #f0f3f7!important;}
+.disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(n+4):nth-child(-n+8){display:inline-block;margin-right:8px;font-size:11px;}
+.disc3-main:not(.view-list) .disc-table tbody tr.disc-row td:nth-child(9){width:100%;margin-top:7px;padding-top:7px!important;border-top:1px dashed #f0f3f7!important;}
 .disc3-main:not(.view-list) .disc-table tbody tr.disc-chg-row{display:block;grid-column:1/-1;}
 .disc3-main:not(.view-list) .disc-table tbody tr[data-draft-filter-bar]{display:block;grid-column:1/-1;}
 .disc3-main:not(.view-list) .disc-table tbody tr.disc-row .disc-cell-main{max-width:none;white-space:normal;}
@@ -9899,7 +9910,6 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
                     <th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th>
                     <th style="width:8%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th>
                     <th style="width:7%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th>
-                    <th style="width:8%">版本</th>
                     <th style="width:16%">操作</th>
                   </tr>
                 </thead>
@@ -16709,6 +16719,7 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
       /* 需求调整：值域绑定已移除，表单不再反显 / 收集 valueBindings */
       /* 关联资产反显：term.mounts + 指标侧 termIds 反查合并（统一数据层，过渡期双写） */
       formMounts = (item?.mounts || []).map((m) => ({ ...m }));
+      expandedFormDsKeys.clear();
       if (item) {
         (global.MetricModule?.readMetrics?.() || []).forEach((metric) => {
           if (!(metric.termIds || []).includes(item.id)) return;
@@ -17574,6 +17585,9 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
         if (!keyword) return true;
         return `${item.name} ${item.path} ${item.meta}`.toLowerCase().includes(keyword);
       });
+      /* 需求：已挂载资产（勾选态，source=manual，含候选采纳写入的 term.mounts 与表单手动勾选）置顶；
+         其余自动关联项保持原顺序。稳定排序，避免同类内部次序被交换 */
+      items.sort((a, b) => (b.source === "manual" ? 1 : 0) - (a.source === "manual" ? 1 : 0));
       if (!items.length) {
         listEl.innerHTML = `<div class="td-empty">${keyword || detailMountType ? "没有匹配的资产，试试调整关键字或类型筛选" : "该术语暂未挂载任何资产"}</div>`;
         return;
@@ -17600,8 +17614,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
                 ? '<span class="td-type-tag is-auto">自动关联</span>'
                 : '<span class="td-type-tag">手动挂载</span>';
           return `
-            <div class="td-mount-item" data-mount-index="${index}">
-              <input class="td-mount-check" type="checkbox" aria-label="选择资产" />
+            <div class="td-mount-item${item.source === "manual" ? " is-checked" : ""}" data-mount-index="${index}">
+              <input class="td-mount-check" type="checkbox" aria-label="选择资产"${item.source === "manual" ? " checked" : ""} />
               <div class="td-mount-main">
                 <div class="td-mount-path">
                   <span class="td-type-tag">${escapeHtml(mountTypeIcon(item.type))} ${escapeHtml(mountTypeLabel(item.type))}</span>
@@ -18199,6 +18213,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
     let formEnhInjected = false;
     /* 关联资产（v0.3 挂载融合）：表单草稿态挂载数组，保存时写入 term.mounts 并对指标侧双写 */
     let formMounts = [];
+    /* 结构语义：字段超过 3 行自动收起时，记录用户手动展开过的语义对象 key（跨重绘保持） */
+    const expandedFormDsKeys = new Set();
     /* 术语用途：generic 通用知识（只留 名称/同义词/描述/数据域）；asset 业务资产（完整表单） */
     let formTermKind = "generic";
     /* 表单是二级页面：记住是从列表还是从详情进入，退出时回到来源页 */
@@ -18491,6 +18507,10 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
         .term-mount-tree-item--ds.is-selected { background: #f0f7ff; }
         /* 需求（v1209）：字段清单表格网格 —— 等宽分列对齐，每项一行一格 */
         .term-mount-tree-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; margin: 4px 0 2px 20px; background: #f0f2f5; border: 1px solid #eef1f5; border-radius: 3px; overflow: hidden; }
+        /* 结构语义：一个语义对象下属性超过 3 行默认收起（grid 每行约 26px），展开按钮手动切换；搜索时强制展开避免漏项 */
+        .term-mount-tree-fields.is-collapsed { max-height: 80px; overflow: hidden; }
+        .term-mount-tree-more { display: inline-block; margin: 1px 0 3px 20px; padding: 1px 8px; font-size: 11.5px; color: #1677ff; background: #f0f7ff; border: 1px solid #d6e8ff; border-radius: 3px; cursor: pointer; }
+        .term-mount-tree-more:hover { background: #e4f0ff; }
         .term-form-field .term-mount-tree-item--field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475467; cursor: pointer; padding: 5px 8px; background: #fff; overflow: hidden; min-width: 0; }
         .term-form-field .term-mount-tree-item--field:hover { background: #f6f9ff; }
         .term-form-field .term-mount-tree-item--field.is-selected { background: #e4f0ff; color: #1e5fb3; }
@@ -18536,7 +18556,7 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
               </div>
             <div class="term-mount-picker-list" id="termFormMountList"></div>
           </div>
-            <div class="term-enh-hint">「结构语义」按 模型 → 对象 → 属性 三级结构勾选；指标、维度在各自页签勾选。勾选即关联，取消勾选即解除</div>
+            <div class="term-enh-hint">「结构语义」按 模型 → 对象 → 属性 三级结构勾选：选属性自动勾上所属对象与模型，选对象自动勾上所属模型；指标、维度在各自页签勾选。勾选即关联，取消勾选即解除</div>
           </div>
         </div>`;
       const mountHost = document.getElementById("termFormMountHost");
@@ -18929,6 +18949,28 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
 
     /* 面板：当前页签类型下，「已选资产永远置顶」+ 其余候选在后；
        已选项不在当前候选范围（换过数据域 / 模型）也照样置顶显示并标黄，可直接取消勾选 */
+    /* 结构语义：语义对象下属性超过 3 行（约 80px）默认收起，渲染后按实际高度测量决定是否显示展开按钮。
+       搜索关键词非空时强制展开所有对象（包括命中收起区的字段），避免漏掉被收起的资产 */
+    function syncFormFieldCollapse() {
+      const listEl = document.getElementById("termFormMountList");
+      if (!listEl) return;
+      const keyword = (document.getElementById("termFormMountSearch")?.value || "").trim().toLowerCase();
+      listEl.querySelectorAll("[data-ds-fields]").forEach((box) => {
+        const dsKey = box.dataset.dsFields || "";
+        const item = box.closest("[data-ds-item]");
+        const btn = item?.querySelector(`[data-ds-expand]`);
+        const overflow = box.scrollHeight > 80;
+        if (!overflow || keyword) {
+          box.classList.remove("is-collapsed");
+          if (btn) btn.hidden = true;
+          return;
+        }
+        const collapsed = !expandedFormDsKeys.has(dsKey);
+        box.classList.toggle("is-collapsed", collapsed);
+        if (btn) { btn.hidden = false; btn.textContent = collapsed ? `展开全部 ${box.children.length} 项` : "收起"; }
+      });
+    }
+
     function renderFormMountPanel() {
       renderFormMountTabs();
       const scopeEl = document.getElementById("termFormMountScope");
@@ -18944,7 +18986,15 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
       /* 需求（v1209）：结构语义页签 —— 三级属性结构（模型 → 对象 → 属性）树形展示，逐级勾选；
          一级勾选=关联模型，二级=关联数据集（语义对象），三级=关联字段（语义属性） */
       if (typeDef.type === "semantic") {
-        const models = formScopeModels();
+        /* 需求：编辑术语时把已挂载（勾选）的结构资产置顶 ——
+           模型层：含已挂载模型/对象/属性的模型排前；模型内部：已勾选对象、已勾选属性排前。稳定排序保留同类原顺序 */
+        const models = formScopeModels().slice().sort((a, b) => {
+          const hit = (m) => {
+            const mk = `model:${m.name}`;
+            return formMounts.some((f) => f.key === mk || (f.type === "dataset" && f.path === m.name) || (f.type === "field" && String(f.path || "").startsWith(m.name + " /")));
+          };
+          return (hit(b) ? 1 : 0) - (hit(a) ? 1 : 0);
+        });
         const store = (() => {
           try { return global.SemanticBridge?.ensureSeed?.(); } catch (_err) { return null; }
         })();
@@ -18967,6 +19017,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
             (bridged?.fieldSettings || []).forEach((group) => {
               dsSources.push({ name: group.table, fields: (group.fields || []).map((f) => ({ zh: f.name || "", en: f.alias && f.alias !== f.name ? f.alias : "" })) });
             });
+            /* 已挂载对象（语义对象）置顶，保持同类原顺序 */
+            dsSources.sort((a, b) => (selectedKeys.has(`dataset:${b.name}`) ? 1 : 0) - (selectedKeys.has(`dataset:${a.name}`) ? 1 : 0));
             const matchKwField = (f) => matchKw(f.zh) || matchKw(f.en);
             const modelHit = matchKw(model.name);
             const dsHtml = dsSources
@@ -18975,6 +19027,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
                 const dsHit = matchKw(ds.name) || ds.fields.some(matchKwField);
                 if (keyword && !modelHit && !dsHit) return "";
                 const fieldHtml = ds.fields
+                  .slice()
+                  .sort((a, b) => (selectedKeys.has(`field:${model.name}|${b.zh || b.en}`) ? 1 : 0) - (selectedKeys.has(`field:${model.name}|${a.zh || a.en}`) ? 1 : 0))
                   .map((field) => {
                     const fieldName = field.zh || field.en;
                     const fieldKey = `field:${model.name}|${fieldName}`;
@@ -18986,13 +19040,16 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
                     </label>`;
                   })
                   .join("");
+                /* 字段超过 3 行默认收起；渲染后按实际高度测量决定是否显示展开按钮（见 syncFormFieldCollapse）。
+                   搜索命中本对象时强制展开，避免漏掉收起区域的字段 */
                 const dsChecked = selectedKeys.has(dsKey);
-                return `<div class="term-mount-tree-item term-mount-tree-item--ds${dsChecked ? " is-selected" : ""}">
+                return `<div class="term-mount-tree-item term-mount-tree-item--ds${dsChecked ? " is-selected" : ""}" data-ds-item="${escapeHtml(dsKey)}">
                   <label class="term-mount-tree-item-label">
                     <input type="checkbox" data-formmount value="${escapeHtml(dsKey)}" ${dsChecked ? "checked" : ""} />
                     <span title="${escapeHtml(ds.name)}">${escapeHtml(ds.name)}</span>
                   </label>
-                  ${fieldHtml ? `<div class="term-mount-tree-fields">${fieldHtml}</div>` : '<span class="term-mount-tree-empty">字段清单待补充</span>'}
+                  ${fieldHtml ? `<div class="term-mount-tree-fields" data-ds-fields="${escapeHtml(dsKey)}">${fieldHtml}</div>` : '<span class="term-mount-tree-empty">字段清单待补充</span>'}
+                  <button type="button" class="term-mount-tree-more" data-ds-expand="${escapeHtml(dsKey)}" hidden></button>
                 </div>`;
               })
               .join("");
@@ -19019,6 +19076,7 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
           return;
         }
         listEl.innerHTML = `<div class="term-mount-tree">${treeHtml}</div>`;
+        syncFormFieldCollapse();
         return;
       }
 
@@ -19062,6 +19120,47 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
       const listEl = document.getElementById("termFormMountList");
       if (!listEl || listEl.dataset.bound) return;
       listEl.dataset.bound = "1";
+      /* 需求（v1211）：关联资产级联勾选 —— 选属性自动带上 对象 + 模型；选对象自动带上模型；选模型仅模型。
+         上级 key 由候选列表推导（field.path="模型 / 对象"、dataset.path=模型），不依赖 DOM 结构 */
+      const cascadeCheckAncestors = (key) => {
+        const assets = mountCandidatesForForm();
+        const asset = assets.find((a) => a.key === key);
+        if (!asset) return;
+        const pushIfMissing = (entry) => {
+          if (entry && !formMounts.some((m) => m.key === entry.key)) formMounts.push(entry);
+        };
+        if (asset.type === "field") {
+          /* path = "模型 / 对象" → 对象 + 模型两级上级 */
+          const parts = String(asset.path || "").split(" / ").map((s) => s.trim()).filter(Boolean);
+          const modelName = parts[0] || "";
+          const dsName = parts[1] || "";
+          if (dsName) {
+            pushIfMissing(assets.find((a) => a.type === "dataset" && a.key === `dataset:${dsName}`));
+          }
+          if (modelName) {
+            const modelAsset = assets.find((a) => a.type === "model" && a.key === `model:${modelName}`);
+            /* 模型候选可能被数据域过滤掉（对象/字段来自兜底范围）—— 直接构造补录，保证上级始终勾上 */
+            pushIfMissing(modelAsset || { key: `model:${modelName}`, type: "model", name: modelName, path: "模型", meta: "" });
+          }
+        } else if (asset.type === "dataset") {
+          /* path = 模型名 → 模型上级 */
+          const modelName = String(asset.path || "").trim();
+          if (modelName) {
+            const modelAsset = assets.find((a) => a.type === "model" && a.key === `model:${modelName}`);
+            pushIfMissing(modelAsset || { key: `model:${modelName}`, type: "model", name: modelName, path: "模型", meta: "" });
+          }
+        }
+      };
+      /* 结构语义：展开/收起按钮 —— 切换展开态集合并重绘（不触发 checkbox 勾选） */
+      listEl.addEventListener("click", (event) => {
+        const expandBtn = event.target.closest("[data-ds-expand]");
+        if (!expandBtn) return;
+        event.preventDefault();
+        const dsKey = expandBtn.dataset.dsExpand || "";
+        if (expandedFormDsKeys.has(dsKey)) expandedFormDsKeys.delete(dsKey);
+        else expandedFormDsKeys.add(dsKey);
+        renderFormMountPanel();
+      });
       listEl.addEventListener("change", (event) => {
         const input = event.target.closest("input[data-formmount]");
         if (!input) return;
@@ -19077,6 +19176,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
               meta: asset?.meta || "",
             });
           }
+          /* 级联：选中属性/对象时把上级一并勾上（模型必选、对象随属性） */
+          cascadeCheckAncestors(key);
         } else {
           formMounts = formMounts.filter((m) => m.key !== key);
         }
@@ -20571,6 +20672,8 @@ nav.sub-nav[hidden], #agentServicePanel[hidden] { display: none !important; }
         render();
       },
       openDetail,
+      /* 需求（v1211）：导出详情页签切换 —— 术语候选采纳后跳详情并直接落在「挂载资产」页签 */
+      switchDetailTab,
       getTermById: (id) => terms.find((t) => t.id === id) || null,
       readFieldTermMap,
       writeFieldTermMap,
@@ -25558,22 +25661,22 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         ],
         model: [
           /* ===== 语义模型类 = 新增（mode:"new"）+ 更新（mode:"update"，changes[] 描述四类变更维度：object/join/desc/term） ===== */
-          { id: "S-M01", mode: "new", name: "设备台班费用模型", content: "域模型：机械台班事实 + 设备台账维表，支撑台班费归集与设备完好率分析", src: "MCP", conf: "high", confNum: "0.89", assets: "fact_machine_work、dim_equipment", ver: "v1草稿", st: "wait", domain: "设备域", origin: "MCP上报 · 项目部机械员编码会话 · 建模意图：台班事实 + 设备台账关联", conflict: "", extra: { mtype: "域模型", fields: "14 字段（work_id、equip_id、project_id、work_hours、unit_price、work_amt 等）", pk: "work_id" }, dsDraft: [
+          { id: "S-M01", mode: "new", name: "设备台班费用模型", content: "域模型：机械台班事实 + 设备台账维表，支撑台班费归集与设备完好率分析", src: "MCP", conf: "high", confNum: "0.89", assets: "fact_machine_work、dim_equipment", ver: "v1草稿", st: "wait", domain: "设备域", origin: "MCP上报 · 项目部机械员编码会话 · 建模意图：台班事实 + 设备台账关联", conflict: "", extra: { mtype: "基础模型", fields: "14 字段（work_id、equip_id、project_id、work_hours、unit_price、work_amt 等）", pk: "work_id" }, dsDraft: [
               { name: "fact_machine_work", label: "机械台班事实表", fields: [["work_id","台班记录ID","STRING"],["equip_id","设备ID","STRING"],["project_id","项目ID","STRING"],["work_hours","台班数","DECIMAL"],["unit_price","台班单价","DECIMAL"],["work_amt","台班金额","DECIMAL"]] },
               { name: "dim_equipment", label: "设备台账维表", fields: [["equip_id","设备ID","STRING"],["equip_name","设备名称","STRING"],["model","规格型号","STRING"],["own_type","归属方式","STRING"]] },
             ], joinsDraft: [ ["fact_machine_work|equip_id", "dim_equipment|equip_id", "N:1 主外键"] ] },
-          { id: "S-M02", mode: "new", name: "劳务实名制考勤模型", content: "域模型：实名考勤事实 + 劳务人员维表，支撑出勤率与工资代发核算", src: "DOC", conf: "high", confNum: "0.84", assets: "fact_attendance、dim_laborer", ver: "v1草稿", st: "wait", domain: "成本域", origin: "文档解析 ·《劳务实名制管理办法.docx》v1.0 联合提取", conflict: "", extra: { mtype: "域模型", fields: "12 字段（att_id、laborer_id、subcontract_id、attend_hours 等）", pk: "att_id" }, dsDraft: [
+          { id: "S-M02", mode: "new", name: "劳务实名制考勤模型", content: "域模型：实名考勤事实 + 劳务人员维表，支撑出勤率与工资代发核算", src: "DOC", conf: "high", confNum: "0.84", assets: "fact_attendance、dim_laborer", ver: "v1草稿", st: "wait", domain: "成本域", origin: "文档解析 ·《劳务实名制管理办法.docx》v1.0 联合提取", conflict: "", extra: { mtype: "基础模型", fields: "12 字段（att_id、laborer_id、subcontract_id、attend_hours 等）", pk: "att_id" }, dsDraft: [
               { name: "fact_attendance", label: "实名考勤事实表", fields: [["att_id","考勤记录ID","STRING"],["laborer_id","劳务人员ID","STRING"],["subcontract_id","分包合同ID","STRING"],["attend_hours","出勤工日","DECIMAL"],["att_date","考勤日期","STRING"]] },
               { name: "dim_laborer", label: "劳务人员维表", fields: [["laborer_id","劳务人员ID","STRING"],["laborer_name","姓名","STRING"],["team_id","队伍ID","STRING"],["id_card","身份证号","STRING"]] },
             ], joinsDraft: [ ["fact_attendance|laborer_id", "dim_laborer|laborer_id", "N:1 主外键"] ] },
-          { id: "S-M03", mode: "new", name: "质量实测实量模型", content: "域模型：实测实量检查事实，支撑工序合格率与质量趋势分析", src: "SQL", conf: "mid", confNum: "0.73", assets: "fact_quality_check", ver: "v1草稿", st: "wait", domain: "风险域", origin: "SQL旁路采集 · 质量检查库表结构反推", conflict: "", extra: { mtype: "域模型", fields: "10 字段（check_id、item_name、check_point、pass_point 等）", pk: "check_id" }, dsDraft: [
+          { id: "S-M03", mode: "new", name: "质量实测实量模型", content: "域模型：实测实量检查事实，支撑工序合格率与质量趋势分析", src: "SQL", conf: "mid", confNum: "0.73", assets: "fact_quality_check", ver: "v1草稿", st: "wait", domain: "风险域", origin: "SQL旁路采集 · 质量检查库表结构反推", conflict: "", extra: { mtype: "基础模型", fields: "10 字段（check_id、item_name、check_point、pass_point 等）", pk: "check_id" }, dsDraft: [
               { name: "fact_quality_check", label: "实测实量事实表", fields: [["check_id","检查记录ID","STRING"],["project_id","项目ID","STRING"],["item_name","检验项目","STRING"],["check_point","检查点数","INT"],["pass_point","合格点数","INT"]] },
             ], joinsDraft: [] },
           { id: "S-M04", mode: "new", name: "机械租赁结算模型", content: "基础模型：租赁设备月度结算单，与台班事实对照核验", src: "SQL", conf: "mid", confNum: "0.67", assets: "fact_rental_settle", ver: "v1草稿", st: "passed", domain: "设备域", origin: "SQL旁路采集 · 结算作业：insert into dm_rental_settle ... group by equip_id, month", conflict: "", extra: { mtype: "基础模型", fields: "8 字段（settle_id、equip_id、settle_month、rent_amt 等）", pk: "settle_id" }, dsDraft: [
               { name: "fact_rental_settle", label: "租赁结算事实表", fields: [["settle_id","结算单ID","STRING"],["equip_id","设备ID","STRING"],["settle_month","结算月份","STRING"],["rent_amt","租赁结算金额","DECIMAL"]] },
             ], joinsDraft: [] },
           /* ---- 更新候选：已入库模型的增量发现（四类变更维度） ---- */
-          { id: "S-U01", mode: "update", name: "合同收入确认模型（已入库）", content: "针对已入库「合同收入确认模型」的更新：发现目标额事实表与组织维表缺失", src: "MCP", conf: "high", confNum: "0.85", assets: "fact_target、dim_org", ver: "v1→v2草稿", st: "wait", domain: "收入域", origin: "MCP上报 · 经营计划部问数会话 · 签约率指标缺目标额事实来源", conflict: "", baseModel: "合同收入确认模型", extra: { mtype: "域模型" },
+          { id: "S-U01", mode: "update", name: "合同收入确认模型（已入库）", content: "针对已入库「合同收入确认模型」的更新：发现目标额事实表与组织维表缺失", src: "MCP", conf: "high", confNum: "0.85", assets: "fact_target、dim_org", ver: "v1→v2草稿", st: "wait", domain: "收入域", origin: "MCP上报 · 经营计划部问数会话 · 签约率指标缺目标额事实来源", conflict: "", baseModel: "合同收入确认模型", extra: { mtype: "基础模型" },
             changes: [
               { dim: "object", label: "模型对象", detail: "新增对象 fact_target（签约目标事实表：target_id、org_id、target_year、target_amt）；补充对象 dim_org（组织维表：org_id、org_name）", source: "S-M01 关联发现 · MCP 上报" },
               { dim: "join", label: "对象关联关系", detail: "建议新增关联：fact_target.org_id → dim_org.org_id（N:1 主外键，目标按承接组织分解）", source: "S-R02 迁移 · join 样本提取" },
@@ -25582,7 +25685,7 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
               { name: "fact_target", label: "签约目标事实表", fields: [["target_id","目标ID","STRING"],["org_id","组织ID","STRING"],["target_year","目标年度","STRING"],["target_amt","目标额","DECIMAL"]] },
               { name: "dim_org", label: "组织维表", fields: [["org_id","组织ID","STRING"],["org_name","组织名称","STRING"]] },
             ], joinsDraft: [ ["fact_target|org_id", "dim_org|org_id", "N:1 主外键"] ] },
-          { id: "S-U02", mode: "update", name: "材料采购分析模型（已入库）", content: "针对已入库「材料采购分析模型」的更新：退货明细对象 + 属性释义 + 术语挂载建议", src: "DOC", conf: "high", confNum: "0.83", assets: "fact_return", ver: "v1→v2草稿", st: "wait", domain: "物资域", origin: "文档解析 ·《材料验收指引.docx》v1.0 · 退货冲减条款句式", conflict: "", baseModel: "材料采购分析模型", extra: { mtype: "域模型" },
+          { id: "S-U02", mode: "update", name: "材料采购分析模型（已入库）", content: "针对已入库「材料采购分析模型」的更新：退货明细对象 + 属性释义 + 术语挂载建议", src: "DOC", conf: "high", confNum: "0.83", assets: "fact_return", ver: "v1→v2草稿", st: "wait", domain: "物资域", origin: "文档解析 ·《材料验收指引.docx》v1.0 · 退货冲减条款句式", conflict: "", baseModel: "材料采购分析模型", extra: { mtype: "基础模型" },
             changes: [
               { dim: "object", label: "模型对象", detail: "新增对象 fact_return（退货明细表：return_id、inbound_id、return_qty、return_amt），退货冲减当月入库金额", source: "S-C08 迁移 · 文档解析" },
               { dim: "join", label: "对象关联关系", detail: "建议新增关联：fact_return.inbound_id → dwd_inbound.inbound_id（N:1 主子表，一张入库单可多次退货）", source: "S-R05 迁移 · 流程章节提取" },
@@ -25591,7 +25694,7 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             ], dsDraft: [
               { name: "fact_return", label: "退货明细表", fields: [["return_id","退货单ID","STRING"],["inbound_id","入库单ID","STRING"],["return_qty","退货数量","DECIMAL"],["return_amt","退货金额","DECIMAL"]] },
             ], joinsDraft: [ ["fact_return|inbound_id", "dwd_inbound|inbound_id", "N:1 主子表"] ] },
-          { id: "S-U03", mode: "update", name: "安全隐患治理模型（已入库）", content: "针对已入库「安全隐患治理模型」的更新：项目维表关联 + 隐患等级释义 + 术语挂载", src: "DOC", conf: "high", confNum: "0.81", assets: "dwd_hazard_detail、dim_project", ver: "v1→v2草稿", st: "wait", domain: "风险域", origin: "文档解析 ·《安全文明施工费标准.docx》v1.1 + 巡检制度条款联合提取", conflict: "", baseModel: "安全隐患治理模型", extra: { mtype: "域模型" },
+          { id: "S-U03", mode: "update", name: "安全隐患治理模型（已入库）", content: "针对已入库「安全隐患治理模型」的更新：项目维表关联 + 隐患等级释义 + 术语挂载", src: "DOC", conf: "high", confNum: "0.81", assets: "dwd_hazard_detail、dim_project", ver: "v1→v2草稿", st: "wait", domain: "风险域", origin: "文档解析 ·《安全文明施工费标准.docx》v1.1 + 巡检制度条款联合提取", conflict: "", baseModel: "安全隐患治理模型", extra: { mtype: "基础模型" },
             changes: [
               { dim: "object", label: "模型对象", detail: "补充对象 dim_project（项目维表：project_id、project_name、project_status），支撑隐患按项目归集", source: "S-M03 关联发现 · SQL 旁路" },
               { dim: "join", label: "对象关联关系", detail: "建议新增关联：dwd_hazard_detail.project_id → dim_project.project_id（N:1 主外键）", source: "S-R06 迁移 · 维表样本反推" },
@@ -25600,7 +25703,7 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             ], dsDraft: [
               { name: "dim_project", label: "项目维表", fields: [["project_id","项目ID","STRING"],["project_name","项目名称","STRING"],["project_status","项目状态","STRING"]] },
             ], joinsDraft: [ ["dwd_hazard_detail|project_id", "dim_project|project_id", "N:1 主外键"] ] },
-          { id: "S-U04", mode: "update", name: "分包结算口径模型（已入库）", content: "针对已入库「分包结算口径模型」的更新：结算进度属性释义与形象进度术语关联", src: "DOC", conf: "mid", confNum: "0.76", assets: "dwd_settle_detail", ver: "v1→v2草稿", st: "wait", domain: "成本域", origin: "文档解析 ·《分包结算管理办法.docx》v2.0 · 结算流程章节", conflict: "", baseModel: "分包结算口径模型", extra: { mtype: "域模型" },
+          { id: "S-U04", mode: "update", name: "分包结算口径模型（已入库）", content: "针对已入库「分包结算口径模型」的更新：结算进度属性释义与形象进度术语关联", src: "DOC", conf: "mid", confNum: "0.76", assets: "dwd_settle_detail", ver: "v1→v2草稿", st: "wait", domain: "成本域", origin: "文档解析 ·《分包结算管理办法.docx》v2.0 · 结算流程章节", conflict: "", baseModel: "分包结算口径模型", extra: { mtype: "基础模型" },
             changes: [
               { dim: "desc", label: "属性释义", detail: "补全释义：settle_amt=「按形象进度确认的分包结算金额，含变更与索赔」；settle_ratio=「结算进度 = 结算金额 / 分包合同额」（对应候选 S-T03「形象进度」）", source: "S-C07 迁移 · 文档解析" },
               { dim: "term", label: "属性术语关联", detail: "建议挂载：dwd_settle_detail.settle_ratio ↔ 候选术语「形象进度」（S-T03，采纳术语后自动回填）", source: "S-T03 互引 · 名称+释义匹配" },
@@ -25611,18 +25714,18 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
               { dim: "term", label: "属性术语关联", detail: "建议挂载：dim_equipment.model ↔ 候选术语「台班单价」（S-T01 的挂载建议字段之一，规格型号决定台班单价档位）", source: "S-T01 互引 · 名称+释义匹配" },
             ] },
           /* ===== BP 文档批次：《经营分析报告需求说明书V1.0.docx》解析（数据源说明章节结构提取） ===== */
-          { id: "BP-M01", mode: "new", name: "经营收入及收益分析模型", content: "域模型：月度营收事实 + 动态收益事实 + 组织/项目维表，支撑营业收入完成率、整体动态收益率与收益提升情况分析", src: "DOC", conf: "high", confNum: "0.86", assets: "fact_rev_income、fact_dynamic_yield、dim_org、dim_project", ver: "v1草稿", st: "wait", domain: "收入域", origin: "文档解析 ·《经营分析报告需求说明书V1.0.docx》· 数据源说明章节 · 营业收入数据/动态收益数据结构提取（月度更新）", conflict: "", extra: { mtype: "域模型", fields: "21 字段（org_id、project_id、stat_month、plan_amt、finish_amt、cum_finish_amt、eval_amt、dyn_amt、eval_rate、dyn_rate 等）", pk: "rev_id" }, dsDraft: [
+          { id: "BP-M01", mode: "new", name: "经营收入及收益分析模型", content: "域模型：月度营收事实 + 动态收益事实 + 组织/项目维表，支撑营业收入完成率、整体动态收益率与收益提升情况分析", src: "DOC", conf: "high", confNum: "0.86", assets: "fact_rev_income、fact_dynamic_yield、dim_org、dim_project", ver: "v1草稿", st: "wait", domain: "收入域", origin: "文档解析 ·《经营分析报告需求说明书V1.0.docx》· 数据源说明章节 · 营业收入数据/动态收益数据结构提取（月度更新）", conflict: "", extra: { mtype: "基础模型", fields: "21 字段（org_id、project_id、stat_month、plan_amt、finish_amt、cum_finish_amt、eval_amt、dyn_amt、eval_rate、dyn_rate 等）", pk: "rev_id" }, dsDraft: [
               { name: "fact_rev_income", label: "月度营收事实表", fields: [["rev_id","营收记录ID","STRING"],["org_id","组织ID","STRING"],["project_id","项目ID","STRING"],["stat_month","统计月份","STRING"],["plan_amt","营业收入计划","DECIMAL"],["finish_amt","月度完成额","DECIMAL"],["cum_finish_amt","累计完成额","DECIMAL"]] },
               { name: "fact_dynamic_yield", label: "动态收益事实表", fields: [["yield_id","收益记录ID","STRING"],["project_id","项目ID","STRING"],["stat_month","统计月份","STRING"],["eval_amt","合同评价收益额","DECIMAL"],["plan_amt","策划收益额","DECIMAL"],["dyn_amt","动态收益额","DECIMAL"],["eval_rate","合同评价收益率","DECIMAL"],["plan_rate","策划收益率","DECIMAL"],["dyn_rate","动态收益率","DECIMAL"]] },
               { name: "dim_org", label: "组织维表", fields: [["org_id","组织ID","STRING"],["org_name","二级单位名称","STRING"],["org_level","组织层级","STRING"]] },
               { name: "dim_project", label: "项目维表", fields: [["project_id","项目ID","STRING"],["project_name","项目名称","STRING"],["owner_name","业主","STRING"],["region","区域","STRING"],["product_type","产品类型","STRING"]] },
             ], joinsDraft: [ ["fact_rev_income|org_id", "dim_org|org_id", "N:1 主外键"], ["fact_rev_income|project_id", "dim_project|project_id", "N:1 主外键"], ["fact_dynamic_yield|project_id", "dim_project|project_id", "N:1 主外键"] ] },
-          { id: "BP-M02", mode: "new", name: "总包结算动态模型", content: "域模型：业主结算送审/审返事实 + 业主/区域维表，支撑送审率、审返率与应审返未审返多维下钻分析（公司/业主/区域/时间）", src: "DOC", conf: "high", confNum: "0.84", assets: "fact_owner_settle、dim_owner、dim_region、dim_project", ver: "v1草稿", st: "wait", domain: "收入域", origin: "文档解析 ·《经营分析报告需求说明书V1.0.docx》· 数据源说明章节 · I8系统业主结算数据结构提取（月度更新）", conflict: "", extra: { mtype: "域模型", fields: "16 字段（settle_id、project_id、stat_month、annual_due_send_amt、cur_due_send_amt、sent_amt、due_back_amt、backed_amt 等）", pk: "settle_id" }, dsDraft: [
+          { id: "BP-M02", mode: "new", name: "总包结算动态模型", content: "域模型：业主结算送审/审返事实 + 业主/区域维表，支撑送审率、审返率与应审返未审返多维下钻分析（公司/业主/区域/时间）", src: "DOC", conf: "high", confNum: "0.84", assets: "fact_owner_settle、dim_owner、dim_region、dim_project", ver: "v1草稿", st: "wait", domain: "收入域", origin: "文档解析 ·《经营分析报告需求说明书V1.0.docx》· 数据源说明章节 · I8系统业主结算数据结构提取（月度更新）", conflict: "", extra: { mtype: "基础模型", fields: "16 字段（settle_id、project_id、stat_month、annual_due_send_amt、cur_due_send_amt、sent_amt、due_back_amt、backed_amt 等）", pk: "settle_id" }, dsDraft: [
               { name: "fact_owner_settle", label: "业主结算事实表", fields: [["settle_id","结算记录ID","STRING"],["project_id","项目ID","STRING"],["stat_month","统计月份","STRING"],["annual_due_send_amt","全年应送审金额","DECIMAL"],["cur_due_send_amt","当期应送审金额","DECIMAL"],["sent_amt","已送审金额","DECIMAL"],["due_back_amt","应审返金额","DECIMAL"],["backed_amt","已审返金额","DECIMAL"]] },
               { name: "dim_owner", label: "业主维表", fields: [["owner_id","业主ID","STRING"],["owner_name","业主名称","STRING"]] },
               { name: "dim_region", label: "区域维表", fields: [["region_id","区域ID","STRING"],["province","一级区域","STRING"],["city","二级区域","STRING"],["district","区县","STRING"]] },
             ], joinsDraft: [ ["fact_owner_settle|project_id", "dim_project|project_id", "N:1 主外键（跨模型：BP-M01 项目维）"], ["fact_owner_settle|owner_id", "dim_owner|owner_id", "N:1 主外键"], ["fact_owner_settle|region_id", "dim_region|region_id", "N:1 主外键（区域下钻：省→市→区县）"] ] },
-          { id: "BP-U01", mode: "update", name: "分包结算口径模型（已入库）", content: "针对已入库「分包结算口径模型」的更新：应结未结明细对象 + 双口径字段 + 术语挂载建议", src: "DOC", conf: "high", confNum: "0.83", assets: "fact_sub_pending", ver: "v1→v2草稿", st: "wait", domain: "成本域", origin: "文档解析 ·《经营分析报告需求说明书V1.0.docx》· 经营场景分析章节 · 应结未结分包明细分析方法提取", conflict: "", baseModel: "分包结算口径模型", extra: { mtype: "域模型" },
+          { id: "BP-U01", mode: "update", name: "分包结算口径模型（已入库）", content: "针对已入库「分包结算口径模型」的更新：应结未结明细对象 + 双口径字段 + 术语挂载建议", src: "DOC", conf: "high", confNum: "0.83", assets: "fact_sub_pending", ver: "v1→v2草稿", st: "wait", domain: "成本域", origin: "文档解析 ·《经营分析报告需求说明书V1.0.docx》· 经营场景分析章节 · 应结未结分包明细分析方法提取", conflict: "", baseModel: "分包结算口径模型", extra: { mtype: "基础模型" },
             changes: [
               { dim: "object", label: "模型对象", detail: "新增对象 fact_sub_pending（应结未结明细表：pending_id、project_id、subcontract_id、due_amt、pending_amt、due_date），支撑账龄分级（1年以内/1-3年/3年以上）与超3年积压项目识别", source: "BP 文档解析 · 账龄分析方法" },
               { dim: "join", label: "对象关联关系", detail: "建议新增关联：fact_sub_pending.subcontract_id → dwd_settle_detail.subcontract_id（N:1 主外键，按分包合同归集应结未结；另支持按分包单位维度汇总）", source: "BP 文档解析 · 应结未结分包明细（按公司/按分包双维）" },
@@ -25689,18 +25792,18 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         DISC_BY_ID[c.id] = c;
       }));
 
-      /* ===== 表头按实体类型定制：公共尾列（置信度/版本/操作）保持一致，类型列前插 ===== */
+      /* ===== 表头按实体类型定制：公共尾列（置信度/操作）保持一致，类型列前插 ===== */
       const DISC_CHECK_TH = '<th style="width:36px"><input type="checkbox" id="discSelectAll" aria-label="全选候选" /></th>';
       /* 需求调整：所有 tab 增加「状态」列（待处理/采纳/驳回） */
       const DISC_THEADS = {
         /* 页面优化（v1204）：所有候选 tab 统一「生成时间」列（置信度后）；
-           右侧四列固定为 变更类型/状态/版本/操作（按此顺序）；左侧为 名称/描述/类型特有列/置信度/生成时间。
+           右侧三列固定为 变更类型/状态/操作（按此顺序）；版本列已移除；左侧为 名称/描述/类型特有列/置信度/生成时间。
            需求（v1209）：置信度/生成时间/变更类型/状态 四列可点击排序（data-disc-sort，箭头随当前排序状态切换） */
-        term: `<tr>${DISC_CHECK_TH}<th style="width:15%">术语名称</th><th style="width:17%">术语描述</th><th style="width:8%">类型</th><th style="width:7%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%">版本</th><th style="width:16%">操作</th></tr>`,
-        model: `<tr>${DISC_CHECK_TH}<th style="width:11%">模型名称</th><th>模型描述</th><th style="width:6%">模型类型</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%">版本</th><th style="width:15%">操作</th></tr>`,
-        column: `<tr>${DISC_CHECK_TH}<th style="width:10%">候选实体</th><th>候选内容</th><th style="width:10%">所属模型</th><th style="width:8%">字段类型</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%">版本</th><th style="width:15%">操作</th></tr>`,
-        relation: `<tr>${DISC_CHECK_TH}<th style="width:12%">候选实体</th><th>候选内容</th><th style="width:9%">关系类型</th><th style="width:9%">关联键</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%">版本</th><th style="width:15%">操作</th></tr>`,
-        metric: `<tr>${DISC_CHECK_TH}<th style="width:10%">指标名称</th><th>指标口径</th><th style="width:12%">关联资产</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%">版本</th><th style="width:15%">操作</th></tr>`,
+        term: `<tr>${DISC_CHECK_TH}<th style="width:15%">术语名称</th><th style="width:17%">术语描述</th><th style="width:8%">类型</th><th style="width:7%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:8%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%">操作</th></tr>`,
+        model: `<tr>${DISC_CHECK_TH}<th style="width:11%">模型名称</th><th>模型描述</th><th style="width:6%">模型类型</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:15%">操作</th></tr>`,
+        column: `<tr>${DISC_CHECK_TH}<th style="width:10%">候选实体</th><th>候选内容</th><th style="width:10%">所属模型</th><th style="width:8%">字段类型</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:15%">操作</th></tr>`,
+        relation: `<tr>${DISC_CHECK_TH}<th style="width:12%">候选实体</th><th>候选内容</th><th style="width:9%">关系类型</th><th style="width:9%">关联键</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:15%">操作</th></tr>`,
+        metric: `<tr>${DISC_CHECK_TH}<th style="width:10%">指标名称</th><th>指标口径</th><th style="width:12%">关联资产</th><th style="width:6%" class="is-sortable" data-disc-sort="conf">置信度 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:16%" class="is-sortable" data-disc-sort="time">生成时间 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:7%" class="is-sortable" data-disc-sort="mode">变更类型 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:6%" class="is-sortable" data-disc-sort="status">状态 <span class="disc-sort-mark" aria-hidden="true"></span></th><th style="width:15%">操作</th></tr>`,
       };
       function applyDiscThead(e) {
         const th = document.getElementById("discTableHead");
@@ -25757,8 +25860,8 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         /* 需求调整（v1126-6）：生成时间列展示 18 位全量格式（dataset.discTime 同为全量时间供筛选/排序） */
         const timeTd = `<td style="font-size:11px;color:#667085;white-space:nowrap">${esc(String(c.createdAt || ""))}</td>`;
         let cells = "";
-        /* 需求调整（v1126-5）：术语行 = 术语名称/术语描述/类型/置信度/生成时间/变更类型/状态/版本/操作 */
-        if (e === "term") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${termTypeBadge(c.type)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${esc(c.ver)}</td><td>${ops}</td>`;
+        /* 需求调整：术语行 = 术语名称/术语描述/类型/置信度/生成时间/变更类型/状态/操作（版本列已移除） */
+        if (e === "term") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${termTypeBadge(c.type)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${ops}</td>`;
         else if (e === "model") {
           /* 需求（v1124 + v1126-4）：语义模型类 = 新增 / 更新 两类；更新类支持展开变更明细；名称不再带「（已入库）」 */
           const isUpd = c.mode === "update";
@@ -25767,12 +25870,12 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             : "";
           cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}
             <td>${esc((c.extra && c.extra.mtype) || "—")}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}
-            <td>${esc(c.ver)}</td><td>${ops}</td>`;
+            <td>${ops}</td>`;
         }
-        else if (e === "column") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${esc(c.extra.model)}</td><td>${esc(c.extra.ftype)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${esc(c.ver)}</td><td>${ops}</td>`;
-        else if (e === "relation") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${esc(c.extra.rtype)}</td><td style="font-size:12px">${esc(c.extra.keys)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${esc(c.ver)}</td><td>${ops}</td>`;
-        /* 需求调整（v1126-5）：指标行 = 指标名称/指标口径/关联资产/置信度/生成时间/变更类型/状态/版本/操作（去掉统计周期） */
-        else if (e === "metric") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${hl(c.assets)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${esc(c.ver)}</td><td>${ops}</td>`;
+        else if (e === "column") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${esc(c.extra.model)}</td><td>${esc(c.extra.ftype)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${ops}</td>`;
+        else if (e === "relation") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${esc(c.extra.rtype)}</td><td style="font-size:12px">${esc(c.extra.keys)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${ops}</td>`;
+        /* 需求调整：指标行 = 指标名称/指标口径/关联资产/置信度/生成时间/变更类型/状态/操作（去掉统计周期与版本列） */
+        else if (e === "metric") cells = `<td><input type="checkbox" class="disc-row-check" /></td>${nameTd}${contentTd}<td>${hl(c.assets)}</td><td>${confHtml}</td>${timeTd}${modeTd}${stTd}<td>${ops}</td>`;
         tr.innerHTML = cells;
         return tr;
       }
@@ -25795,7 +25898,7 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             <div style="font-size:12.5px;color:#475467;margin-top:4px;line-height:1.6">${esc(ch.detail)}</div>
           </div>`;
         }).join("");
-        tr.innerHTML = `<td colspan="10" style="background:#f8fafc;padding:10px 14px;border-left:3px solid #1677ff">
+        tr.innerHTML = `<td colspan="9" style="background:#f8fafc;padding:10px 14px;border-left:3px solid #1677ff">
           <div style="font-size:12px;color:#667085;margin-bottom:8px">「${esc(c.name)}」变更明细 · 共 ${(c.changes || []).length} 项（更新对象：${esc(c.baseModel || "—")}）</div>
           ${rows}</td>`;
         return tr;
@@ -25952,6 +26055,105 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
       function fieldInput(label, id, value, placeholder) {
         return `<div><div class="disc-field-label">${label}</div><input class="disc-field-input" id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder || "")}" /></div>`;
       }
+      /* 详情「关联资产」中英对照：映射源 = 候选 dsDraft（表名→中文 label、字段→中文名）+ 候选 extra.model「英文（中文）」+ 语义桥 fqn 末两段。
+         展示口径：中文资产名为主、英文标识括号辅助；已是中文（报表名/草稿字段）或查不到映射的原样保留 */
+      let _cnAssetMap = null;
+      function cnAssetMap() {
+        if (_cnAssetMap) return _cnAssetMap;
+        const tables = Object.create(null), fields = Object.create(null);
+        const addTable = (en, cn) => { if (en && cn && !tables[en]) tables[en] = cn; };
+        const addField = (en, cn) => { if (en && cn && !fields[en]) fields[en] = cn; };
+        Object.keys(DISC_CANDIDATES).forEach((e) => (DISC_CANDIDATES[e] || []).forEach((c) => {
+          (c.dsDraft || []).forEach((ds) => {
+            addTable(ds.name, ds.label);
+            (ds.fields || []).forEach((f) => addField(`${ds.name}.${f[0]}`, f[1]));
+          });
+          const m = String((c.extra && c.extra.model) || "").match(/^([A-Za-z_][\w]*)\s*[（(](.+)[）)]$/);
+          if (m) addTable(m[1], m[2]);
+        }));
+        try {
+          ((window.SemanticBridge?.ensureSeed?.()?.models) || []).forEach((md) => {
+            (md.datasets || []).forEach((ds) => {
+              [...(ds.dimensions || []), ...(ds.measures || []), ...(ds.metrics || [])].forEach((x) => {
+                const seg = String(x.fqn || "").split(".");
+                if (seg.length >= 2 && x.name) addField(`${seg[seg.length - 2]}.${seg[seg.length - 1]}`, x.name);
+              });
+            });
+          });
+        } catch (_e) {}
+        _cnAssetMap = { tables, fields };
+        return _cnAssetMap;
+      }
+      function assetCnLabel(raw) {
+        const s = String(raw || "").trim();
+        if (!s || s === "—") return "—";
+        if (/[\u4e00-\u9fa5]/.test(s)) return esc(s);
+        const map = cnAssetMap();
+        return s.split(/\s*[、,，×xX]\s*/).map((part) => {
+          const seg = part.trim();
+          if (!seg) return "";
+          if (/[\u4e00-\u9fa5]/.test(seg)) return esc(seg);
+          const m = /^([A-Za-z_][\w]*)\.([A-Za-z_][\w]*)$/.exec(seg);
+          if (m) {
+            const cn = [map.tables[m[1]], map.fields[seg]].filter(Boolean).join(" · ");
+            return esc(cn ? `${cn}（${seg}）` : seg);
+          }
+          return esc(map.tables[seg] ? `${map.tables[seg]}（${seg}）` : seg);
+        }).filter(Boolean).join("、");
+      }
+      /* 详情「原始信号来源」按信息项分块展示：来源文档/位置、原文摘录、提取说明、审核记录；
+         去掉 MCP上报/文档解析/SQL旁路 等渠道字样与 SQL/句式 等技术词，改写成通俗表达（审核必需信息保留）。 */
+      function originBlocks(origin) {
+        const raw = String(origin || "").trim();
+        if (!raw || raw === "—") return [];
+        const out = [];
+        const push = (k, v) => {
+          const text = String(v || "").replace(/\s+/g, " ").trim();
+          if (!text) return;
+          const hit = out.find((b) => b.k === k);
+          if (hit) { if (!hit.v.includes(text)) hit.v += "；" + text; }
+          else out.push({ k, v: text });
+        };
+        const plain = (s) => String(s || "")
+          .replace(/\bselect\s+[\s\S]+?\s+from\s+[\w.]+/gi, (m) => {
+            const tbl = (m.match(/from\s+([\w.]+)/i) || [])[1] || "";
+            return `相关数据取自「${tbl ? assetCnLabel(tbl) : "业务数据表"}」`;
+          })
+          .replace(/\binsert\s+into\s+[\w.]+[\s\S]*/gi, "数据整理自结算作业记录")
+          .replace(/\b(distinct|group by|order by|where|ceil)\b/gi, "")
+          .replace(/原始SQL片段[:：]?/g, "").replace(/作业脚本[:：]?/g, "")
+          .replace(/分析作业样本[:：]?/g, "从业务数据中").replace(/维表样本反推/g, "从基础数据中整理")
+          .replace(/定义句式[「"][^」"]*[」"][:：]?/g, "").replace(/口径提取[:：]?/g, "按以下口径：")
+          .replace(/建模意图提取/g, "建模思路").replace(/字段注释提取/g, "字段说明")
+          .replace(/指标口径注释提取/g, "指标口径的来源说明").replace(/建模意图[:：]/g, "建模思路：")
+          .replace(/流程章节提取/g, "制度流程章节").replace(/章节[:：]?/g, "章节")
+          .replace(/联合提取/g, "").replace(/提取/g, "整理")
+          .replace(/MCP上报|文档解析|SQL旁路采集|DDL 导入/g, "")
+          .replace(/\s*·\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+        if (/[\r\n]/.test(raw) || /^(解析依据|来源|策略草稿|入库术语|驳回原因|规则)[：:]/.test(raw)) {
+          raw.split(/\r?\n/).forEach((line) => {
+            const t = line.trim();
+            if (!t) return;
+            const m = /^(解析依据|来源|策略草稿|入库术语|驳回原因|规则)[：:]\s*([\s\S]*)$/.exec(t);
+            if (m) {
+              const K = { "解析依据": "原文摘录", "来源": "来源文档", "策略草稿": "审核记录", "入库术语": "审核记录", "驳回原因": "审核记录", "规则": "提取说明" };
+              push(K[m[1]] || "提取说明", plain(m[2]));
+            } else if (/^同名候选/.test(t)) push("审核记录", plain(t));
+            else if (/^[·•]/.test(t)) push("审核记录", plain(t.replace(/^[·•]\s*/, "")));
+            else push("提取说明", plain(t));
+          });
+          return out;
+        }
+        raw.split(/\s*·\s*/).forEach((seg) => {
+          const t = seg.trim();
+          if (!t || /^(MCP上报|文档解析|SQL旁路采集|DDL 导入)$/.test(t)) return;
+          if (/^原文[：:]/.test(t)) push("原文摘录", t.replace(/^原文[：:]\s*/, ""));
+          else if (/[《【]/.test(t)) push("来源文档", plain(t));
+          else if (/驳回|策略|入库|脏值|待清洗|重新提交/.test(t)) push("审核记录", plain(t));
+          else push("提取说明", plain(t));
+        });
+        return out;
+      }
       /* 查看详情与采纳确认合并为一个抽屉：候选详情信息 + 新建表单项同一界面，确认后直接入库 */
       function fillAdoptForm(c) {
         const body = panelEl.querySelector("#discDrawerBody");
@@ -25982,7 +26184,8 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             </div>`; }).join("");
             B.push(`<div><div class="disc-field-label">变更维度明细（${(c.changes || []).length} 项）</div>${chgHtml || '<div class="disc-field-box">无</div>'}</div>`);
           } else {
-            B.push(`<div><div class="disc-field-label">模型类型</div><select class="disc-field-input" id="adoptMtype">${optHtml(["域模型", "基础模型", "PML业务对象"], v.mtype || (c.extra && c.extra.mtype) || "域模型")}</select></div>`, fieldInput("字段清单概要", "adoptFields", v.fields || (c.extra && c.extra.fields) || "", ""), fieldInput("主键", "adoptPk", v.pk || (c.extra && c.extra.pk) || "", ""));
+            /* 需求（v1211）：语义模型候选的模型类型默认「基础模型」（原默认域模型） */
+            B.push(`<div><div class="disc-field-label">模型类型</div><select class="disc-field-input" id="adoptMtype">${optHtml(["域模型", "基础模型", "PML业务对象"], v.mtype || (c.extra && c.extra.mtype) || "基础模型")}</select></div>`, fieldInput("字段清单概要", "adoptFields", v.fields || (c.extra && c.extra.fields) || "", ""), fieldInput("主键", "adoptPk", v.pk || (c.extra && c.extra.pk) || "", ""));
           }
         } else if (c.entity === "column") {
           B.push(fieldInput("所属模型", "adoptModel", v.model, ""), fieldInput("字段类型", "adoptFtype", v.ftype, ""), fieldInput("值域与样例", "adoptRange", v.range, ""));
@@ -25992,8 +26195,9 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         } else if (c.entity === "metric") {
           B.push(fieldInput("口径公式", "adoptFormula", v.formula, ""), fieldInput("统计周期", "adoptCycle", v.cycle, ""), fieldInput("统计维度与单位", "adoptDims", v.dims, ""));
         }
-        B.push(`<div><div class="disc-field-label">关联资产</div><div class="disc-field-box">${esc(c.assets || "—")}</div></div>`);
-        B.push(`<div><div class="disc-field-label">原始来源信号</div><div class="disc-field-box disc-field-box--mono" style="white-space:pre-line">${esc(c.origin || "—")}</div></div>`);
+        B.push(`<div><div class="disc-field-label">关联资产</div><div class="disc-field-box">${assetCnLabel(c.assets || "—")}</div></div>`);
+        const originHtml = originBlocks(c.origin).map((b) => `<div class="disc-origin-item"><span class="oi-k">${esc(b.k)}</span><span class="oi-v">${esc(b.v)}</span></div>`).join("");
+        B.push(`<div><div class="disc-field-label">原始信号来源</div><div class="disc-origin-list">${originHtml || '<div class="disc-field-box">—</div>'}</div></div>`);
         B.push(`<div><div class="disc-field-label">冲突检测</div><div style="font-size:13px">${c.conflict ? `<span class="disc-conf-mid">⚠ ${esc(c.conflict)}</span>` : '<span class="disc-conf-high">✅ 无冲突</span>'}</div></div>`);
         B.push(`<div><div class="disc-field-label">审核备注</div><textarea class="disc-field-textarea disc-field-textarea--note" id="adoptNote" placeholder="填写审核意见"></textarea></div>`);
         body.innerHTML = `<div class="disc-adopt-form">${B.join("")}</div>`;
@@ -26028,12 +26232,51 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
             autoGlossaryId = (byDomain || libs[0] || {}).id || "";
           } catch (_ge) { autoGlossaryId = ""; }
         }
+        /* 需求（v1211）：候选建议挂载的资产（mountFields="模型|字段"）直接随术语入库写入 term.mounts ——
+           采纳后详情页挂载清单立即可见并呈选中态（此前只写字段-术语映射，详情页 mounts 为空）。
+           级联补齐（v1211）：按表单同款规则把上级一并勾上 —— 字段 → 所属对象 + 模型；
+           对象名从语义桥已落库模型（datasets/fieldSettings 含该字段者）反查，查不到则退化为 模型+字段 两级 */
+        const cascadeMountEntries = (c) => {
+          const list = Array.isArray(c.mountFields) ? c.mountFields : [];
+          if (!list.length) return [];
+          let bridgeModels = [];
+          try { bridgeModels = (window.SemanticBridge?.ensureSeed?.()?.models) || []; } catch (_be) { bridgeModels = []; }
+          const entries = [];
+          const pushUnique = (entry) => {
+            if (entry && !entries.some((m) => m.key === entry.key)) entries.push(entry);
+          };
+          list.forEach((f) => {
+            const rawKey = String(f || "").trim();
+            if (!rawKey || !rawKey.includes("|")) return;
+            const modelName = rawKey.split("|")[0];
+            const fieldName = rawKey.split("|").slice(1).join("|");
+            /* 字段所属对象：语义桥该模型下包含此字段名的 dataset / fieldSettings 分组 */
+            const bridged = bridgeModels.find((m) => m.name === modelName);
+            let dsName = "";
+            if (bridged) {
+              const hit = (bridged.datasets || []).find((ds) =>
+                [...(ds.dimensions || []), ...(ds.measures || [])].some((x) => x.name === fieldName || x.fqn === fieldName)
+              );
+              if (hit) dsName = hit.name || "";
+              if (!dsName) {
+                const hitGroup = (bridged.fieldSettings || []).find((g) => (g.fields || []).some((x) => x.name === fieldName));
+                if (hitGroup) dsName = hitGroup.table || "";
+              }
+            }
+            /* 级联：模型 → 对象 → 字段（与表单勾选顺序一致） */
+            pushUnique({ key: `model:${modelName}`, type: "model", name: modelName, path: "模型", meta: "" });
+            if (dsName) pushUnique({ key: `dataset:${dsName}`, type: "dataset", name: dsName, path: modelName, meta: "" });
+            pushUnique({ key: `field:${modelName}|${fieldName}`, type: "field", name: fieldName, path: dsName ? `${modelName} / ${dsName}` : modelName, meta: "" });
+          });
+          return entries;
+        };
+        const adoptMounts = cascadeMountEntries(c);
         terms.push({
           id, name: v.name, term: v.name, definition: v.desc, description: v.desc,
           synonyms: String(v.syn || "").replace(/[、，]/g, ","),
           domains: [realDomain], domain: realDomain,
           glossaryId: autoGlossaryId, modelNames: [], modelIds: [], parentTermId: "",
-          mounts: [], valueBindings: [], project: "default", termType: "业务术语", kind: "asset",
+          mounts: adoptMounts, valueBindings: [], project: "default", termType: "业务术语", kind: "asset",
           online: true, creator: "候选采纳", createdAt: adoptNowStamp(),
           source: "discovery-candidate", sourceCandidateId: c.id
         });
@@ -26155,6 +26398,15 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
                 row.classList.add("is-selected");
                 window.setTimeout(() => row.classList.remove("is-selected"), 2400);
               }
+              /* 需求（v1211）：指标采纳后直接打开该指标的详情（编辑弹窗）——
+                 入库内容（口径/公式/绑定模型/挂载术语）即时可见可改 */
+              window.setTimeout(() => {
+                try {
+                  const adopted = (window.MetricModule?.readMetrics?.() || [])
+                    .find((m) => m.id === mid || m.code === c.id || m.name === v.name);
+                  if (adopted) window.BizMetricUI?.openCreateModal?.(adopted);
+                } catch (_oe) {}
+              }, 120);
             } else if (c.entity === "model") {
               clearListFiltersForAdopt("data-model");
               window.BizMetricUI?.switchCatalog?.("data-model");
@@ -26180,6 +26432,16 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
               clearListFiltersForAdopt("term");
               window.BizMetricUI?.switchCatalog?.("term");
               window.setTimeout(() => { try { if (typeof initGlossary === "function") initGlossary(); } catch (_e) {} }, 0);
+              /* 需求（v1211）：采纳术语后直接跳到该术语详情页并落在「挂载资产」页签 ——
+                 候选建议挂载的资产已随入库写入 mounts，详情清单立即可见且呈选中态 */
+              if (recordId) {
+                window.setTimeout(() => {
+                  try {
+                    window.BizTermUI?.openDetail?.(recordId);
+                    window.BizTermUI?.switchDetailTab?.("mounts");
+                  } catch (_e) {}
+                }, 120);
+              }
             }
           } catch (_e) {}
           /* 修复（v1125）：指标入库结果校验——upsert 后主库读不到该记录时明确报错，不再静默提示成功 */
@@ -26204,7 +26466,8 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
           }
           const whereText = c.entity === "metric" ? "结构语义 · 指标" : c.entity === "model" ? "结构语义 · 语义模型" : "术语中心";
           let tip = `已采纳「${v.name}」：已加入「${whereText}」列表，页面已自动跳转并高亮新记录`;
-          if (c.entity === "term") tip += `，可在当前术语库的正式列表查看`;
+          if (c.entity === "metric") tip = `已采纳「${v.name}」：已加入指标库，页面已跳转并打开该指标详情`;
+          if (c.entity === "term") tip = `已采纳「${v.name}」：已加入术语库，页面已跳转到术语详情，建议挂载的资产已在详情页选中`;
           setTip(tip);
         }
         return recordId;
@@ -26212,7 +26475,8 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
       /* ===== 模型采纳真入库（v1124）：结构语义业务列表加行 + 语义桥写模型（对象/字段/join 同构） ===== */
       function commitModelAdopt(c, v) {
         const modelName = v.name || c.name;
-        const mtype = v.mtype || (c.extra && c.extra.mtype) || "域模型";
+        /* 需求（v1211）：模型类型默认「基础模型」（与采纳表单默认一致，原兜底域模型） */
+        const mtype = v.mtype || (c.extra && c.extra.mtype) || "基础模型";
         const stamp = adoptNowStamp();
         /* 1) 结构语义列表行（与 seedMockRows 同构；update 类不加行——它指向已入库模型） */
         if (c.mode !== "update") {
@@ -26382,7 +26646,7 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         tr.dataset.draftSrc = "DOC";
         tr.dataset.discTime = d.createdAt || d.createTime || "2026-11-26 11:20:00";
         if (d.status && d.status !== "wait") tr.style.opacity = ".72";
-        /* 需求调整（v1126-5）：术语草稿行与静态候选行同一列结构（术语名称/术语描述/类型/置信度/生成时间/变更类型/状态/版本/操作）；
+        /* 需求调整：术语草稿行与静态候选行同一列结构（术语名称/术语描述/类型/置信度/生成时间/变更类型/状态/操作，版本列已移除）；
            业务域不在列表展示（采纳/编辑表单中仍需选择），规则/推荐资产/解析依据等统一在查看抽屉展示 */
         const ops = d.status === "wait"
           ? `<button class="disc-link disc-view-btn" type="button">查看</button>
@@ -26409,7 +26673,6 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
           <td style="font-size:11px;color:#667085;white-space:nowrap">${esc(String(tr.dataset.discTime || ""))}</td>
           <td>${modeBadgeOf({ mode: d.dup ? "update" : "new" })}</td>
           <td><span class="disc-badge ${stCls[d.status] || "disc-badge-source-sql"}">${stTxt[d.status] || "待处理"}</span></td>
-          <td>${esc(d.docVer || "v1.0")}</td>
           <td>${ops}</td>`;
         return tr;
       }
@@ -26436,7 +26699,7 @@ if (window.BizTermUI?.setGlossaryScope) window.BizTermUI.setGlossaryScope(isOrph
         if (filterDoc) {
           const bar = document.createElement("tr");
           bar.dataset.draftFilterBar = "1";
-          bar.innerHTML = `<td colspan="10" style="padding:6px 12px;background:#f8f9fb;font-size:12px;color:#475467">
+          bar.innerHTML = `<td colspan="9" style="padding:6px 12px;background:#f8f9fb;font-size:12px;color:#475467">
             已按来源文档过滤：<b>${esc(filterDoc)}</b>（含全部状态，需求 8.3 历史产出记录）
             <a style="color:#1677ff;cursor:pointer;margin-left:10px" onclick="window.__rvClearFilter()">清除过滤</a></td>`;
           tbody.appendChild(bar);
